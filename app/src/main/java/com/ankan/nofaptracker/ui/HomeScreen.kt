@@ -27,6 +27,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -126,7 +128,7 @@ fun HomeScreen(
                         .border(1.dp, cs.surfaceVariant, CircleShape)
                         .pressClick(onToggleTheme),
                     contentAlignment = Alignment.Center
-                ) { Text(if (isDark) "☀️" else "🌙", fontSize = 17.sp) }
+                ) { AppIcon(if (isDark) IconLightMode else IconDarkMode, size = 20.dp, tint = cs.onSurface) }
             }
         }
 
@@ -220,12 +222,12 @@ fun HomeScreen(
             Caps("Daily check-in")
             Spacer(Modifier.height(8.dp))
             if (checkedToday) {
-                val m = MOODS.first { it.first == state.checkinMood }
+                val m = MOODS.first { it.value == state.checkinMood }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(m.second, fontSize = 34.sp)
+                    AppIcon(moodIcon(m.value), size = 38.dp, tint = cs.primary)
                     Column {
                         Text("Checked in. Nice.", fontWeight = FontWeight.Bold)
-                        Text("Feeling ${m.third.lowercase()} today", fontSize = 12.5.sp, color = cs.onSurfaceVariant)
+                        Text("Feeling ${m.label.lowercase()} today", fontSize = 12.5.sp, color = cs.onSurfaceVariant)
                     }
                 }
             } else {
@@ -236,11 +238,11 @@ fun HomeScreen(
                         Column(
                             Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
                                 .border(1.5.dp, cs.surfaceVariant, RoundedCornerShape(12.dp))
-                                .pressClick { onCheckIn(m.first) }.padding(vertical = 9.dp),
+                                .pressClick { onCheckIn(m.value) }.padding(vertical = 9.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(m.second, fontSize = 24.sp)
-                            Text(m.third, fontSize = 11.sp, color = cs.onSurfaceVariant)
+                            AppIcon(moodIcon(m.value), size = 26.dp, tint = cs.onSurfaceVariant)
+                            Text(m.label, fontSize = 11.sp, color = cs.onSurfaceVariant)
                         }
                     }
                 }
@@ -258,15 +260,15 @@ fun HomeScreen(
         Column(Modifier.enter(8), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Caps("Urge toolkit")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf("💨" to "Breathe", "👀" to "Ground", "⚡" to "Move", "💚" to "My why")
-                    .forEachIndexed { i, (emoji, label) ->
+                listOf(IconBreathe to "Breathe", IconGround to "Ground", IconMove to "Move", IconWhy to "My why")
+                    .forEachIndexed { i, (toolIcon, label) ->
                         Column(
                             Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(cs.surface)
                                 .border(1.dp, cs.surfaceVariant, RoundedCornerShape(14.dp))
                                 .pressClick { panicTab = i }.padding(vertical = 12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(emoji, fontSize = 22.sp)
+                            AppIcon(toolIcon, size = 24.dp, tint = cs.primary)
                             Spacer(Modifier.height(4.dp))
                             Text(label, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
@@ -342,7 +344,7 @@ private fun DayDot(clean: Boolean, today: Boolean, letter: String, index: Int) {
                 .border(if (today) 2.5.dp else 2.dp, if (clean || today) cs.primary else cs.surfaceVariant, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            if (clean) Text("✓", color = cs.onPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            if (clean) AppIcon(Icons.Filled.Check, size = 17.dp, tint = cs.onPrimary)
         }
         Text(letter, fontSize = 11.sp, color = cs.onSurfaceVariant)
     }

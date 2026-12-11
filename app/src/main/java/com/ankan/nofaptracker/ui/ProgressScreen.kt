@@ -394,7 +394,7 @@ private fun BadgesTab(state: TrackerState, now: Long, days: Int) {
                 Caps("Unlocked")
                 Text("${list.count { it.unlocked }} / ${list.size}", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
             }
-            Text("🏆", fontSize = 34.sp)
+            AppIcon(IconTrophy, size = 38.dp, tint = LocalSage.current.gold)
         }
     }
     list.chunked(2).forEachIndexed { r, pair ->
@@ -413,7 +413,7 @@ private fun BadgesTab(state: TrackerState, now: Long, days: Int) {
                                 .background(if (ok) cs.primary.copy(alpha = 0.2f) else cs.surfaceVariant),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(b.emoji, fontSize = 26.sp, modifier = Modifier.graphicsLayer { alpha = if (ok) 1f else 0.4f })
+                            AppIcon(badgeIcon(b.icon), size = 28.dp, tint = if (ok) cs.primary else cs.onSurfaceVariant.copy(alpha = 0.6f))
                         }
                         Spacer(Modifier.height(6.dp))
                         Text(b.title, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)

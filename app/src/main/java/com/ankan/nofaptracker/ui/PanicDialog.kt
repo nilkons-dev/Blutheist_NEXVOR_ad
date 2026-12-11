@@ -237,7 +237,7 @@ fun PanicDialog(
                             )
                         }
                         else -> {
-                            Text("💪", fontSize = 50.sp)
+                            AppIcon(IconStrong, size = 52.dp, tint = cs.primary)
                             Spacer(Modifier.height(8.dp))
                             Caps("Remember why")
                             Spacer(Modifier.height(10.dp))

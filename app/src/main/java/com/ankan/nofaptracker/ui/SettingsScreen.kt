@@ -87,7 +87,7 @@ fun SettingsScreen(
                 placeholder = { Text("Why am I doing this?") }
             )
             Spacer(Modifier.height(10.dp))
-            PButton(if (saved) "Saved ✓" else "Save", { onWhy(why); saved = true }, Modifier.fillMaxWidth())
+            PButton(if (saved) "Saved" else "Save", { onWhy(why); saved = true }, Modifier.fillMaxWidth())
         }
 
         AppCard(Modifier.enter(2)) {

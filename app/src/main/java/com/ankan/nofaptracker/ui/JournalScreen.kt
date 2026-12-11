@@ -99,7 +99,7 @@ fun JournalScreen(
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 MOODS.forEach { m ->
-                    MoodButton(m.second, m.third, mood == m.first, { mood = m.first }, Modifier.weight(1f))
+                    MoodButton(m.value, m.label, mood == m.value, { mood = m.value }, Modifier.weight(1f))
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -133,7 +133,7 @@ fun JournalScreen(
 }
 
 @Composable
-private fun MoodButton(emoji: String, label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun MoodButton(value: Int, label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val cs = MaterialTheme.colorScheme
     val edge by animateColorAsState(if (selected) cs.primary else cs.surfaceVariant, tween(250), label = "me")
     val lift by animateFloatAsState(if (selected) -8f else 0f, spring(dampingRatio = 0.5f), label = "ml")
@@ -143,7 +143,7 @@ private fun MoodButton(emoji: String, label: String, selected: Boolean, onClick:
             .pressClick(onClick).padding(vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(emoji, fontSize = 24.sp)
+        AppIcon(moodIcon(value), size = 26.dp, tint = if (selected) cs.primary else cs.onSurfaceVariant)
         Text(label, fontSize = 11.sp, color = if (selected) cs.primary else cs.onSurfaceVariant)
     }
 }
@@ -179,17 +179,17 @@ private fun MoodTrend(moods: List<Int>) {
 @Composable
 private fun EntryCard(e: JournalEntry, open: Boolean, onClick: () -> Unit, onDelete: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val m = MOODS.firstOrNull { it.first == e.mood } ?: MOODS[2]
+    val m = MOODS.firstOrNull { it.value == e.mood } ?: MOODS[2]
     val shape = RoundedCornerShape(16.dp)
     Row(
         Modifier.fillMaxWidth().clip(shape).background(cs.surface).border(1.dp, cs.surfaceVariant, shape)
             .pressClick(onClick).animateContentSize().padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(m.second, fontSize = 26.sp)
+        AppIcon(moodIcon(m.value), size = 28.dp, tint = cs.primary)
         Column(Modifier.weight(1f)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(m.third, fontWeight = FontWeight.Bold)
+                Text(m.label, fontWeight = FontWeight.Bold)
                 Text(formatDate(e.ms), fontSize = 12.sp, color = cs.onSurfaceVariant)
             }
             if (e.note.isNotBlank()) {

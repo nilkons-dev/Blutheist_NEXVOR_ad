@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -180,7 +181,7 @@ private fun TaskRow(
             Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.size(26.dp).clip(CircleShape)
                 .background(fill).border(2.dp, edge, CircleShape),
             contentAlignment = Alignment.Center
-        ) { if (done) Text("✓", color = cs.onPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+        ) { if (done) AppIcon(Icons.Filled.Check, size = 17.dp, tint = cs.onPrimary) }
         Column(Modifier.weight(1f)) {
             Text(
                 task.title,

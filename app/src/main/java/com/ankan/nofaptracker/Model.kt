@@ -14,11 +14,7 @@ val RANKS = listOf(
     30L to "Champion", 60L to "Master", 90L to "Legend", 180L to "Immortal"
 )
 val MOODS = listOf(
-    Triple(1, "😞", "Rough"),
-    Triple(2, "😕", "Low"),
-    Triple(3, "😐", "Okay"),
-    Triple(4, "🙂", "Good"),
-    Triple(5, "😄", "Great")
+    Mood(1, "Rough"), Mood(2, "Low"), Mood(3, "Okay"), Mood(4, "Good"), Mood(5, "Great")
 )
 val CATEGORIES = listOf("Body", "Mind", "Focus")
 val TRIGGERS = listOf("Boredom", "Stress", "Late night", "Social media", "Loneliness")
@@ -46,6 +42,7 @@ private val QUOTES = listOf(
     "One day at a time. That's all it takes."
 )
 
+data class Mood(val value: Int, val label: String)
 data class Relapse(val startMs: Long, val endMs: Long, val reason: String)
 data class Task(val id: Long, val title: String, val category: String = "Body")
 data class JournalEntry(
@@ -126,19 +123,19 @@ fun taskStreak(s: TrackerState, id: Long, now: Long): Int {
     return count
 }
 
-data class Badge(val emoji: String, val title: String, val value: Int, val target: Int, val unit: String) {
+data class Badge(val icon: String, val title: String, val value: Int, val target: Int, val unit: String) {
     val unlocked: Boolean get() = value >= target
 }
 
 fun badges(s: TrackerState, days: Int, perfectToday: Boolean): List<Badge> = listOf(
-    Badge("🌱", "First step", days, 1, "day"),
-    Badge("🔥", "3-day streak", days, 3, "days"),
-    Badge("⚔️", "Week warrior", days, 7, "days"),
-    Badge("🛡️", "Fortnight", days, 14, "days"),
-    Badge("👑", "Month strong", days, 30, "days"),
-    Badge("🌊", "Urge slayer", s.urges, 10, "urges"),
-    Badge("⚡", "Urge master", s.urges, 25, "urges"),
-    Badge("📓", "Reflector", s.journal.size, 5, "entries"),
-    Badge("✅", "Perfect day", if (perfectToday) 1 else 0, 1, "day"),
-    Badge("🫁", "Calm breather", if (s.panicUsed) 1 else 0, 1, "use")
+    Badge("sprout", "First step", days, 1, "day"),
+    Badge("fire", "3-day streak", days, 3, "days"),
+    Badge("medal", "Week warrior", days, 7, "days"),
+    Badge("shield", "Fortnight", days, 14, "days"),
+    Badge("premium", "Month strong", days, 30, "days"),
+    Badge("wave", "Urge slayer", s.urges, 10, "urges"),
+    Badge("bolt", "Urge master", s.urges, 25, "urges"),
+    Badge("book", "Reflector", s.journal.size, 5, "entries"),
+    Badge("done", "Perfect day", if (perfectToday) 1 else 0, 1, "day"),
+    Badge("air", "Calm breather", if (s.panicUsed) 1 else 0, 1, "use")
 )

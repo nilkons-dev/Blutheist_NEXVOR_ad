@@ -58,7 +58,7 @@ fun LockScreen(pin: String, onUnlock: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text("🔒", fontSize = 44.sp)
+            AppIcon(IconLock, size = 46.dp, tint = cs.primary)
             Spacer(Modifier.height(10.dp))
             Text("Enter your PIN", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
             Text(
@@ -94,7 +94,10 @@ fun LockScreen(pin: String, onUnlock: () -> Unit) {
                                         else if (entry.length < 4) { wrong = false; entry += k }
                                     },
                                 contentAlignment = Alignment.Center
-                            ) { Text(if (k == "<") "⌫" else k, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+                            ) {
+                                if (k == "<") AppIcon(IconBackspace, size = 26.dp, tint = cs.onSurface)
+                                else Text(k, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }

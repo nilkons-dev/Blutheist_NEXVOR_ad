@@ -13,11 +13,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -106,11 +106,11 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
     val tasksDone = state.tasks.count { it.id in doneToday }
 
     val tabs = listOf(
-        "Home" to Icons.Filled.Home,
-        "Tasks" to Icons.Filled.CheckCircle,
-        "Journal" to Icons.Filled.Edit,
-        "Progress" to Icons.Filled.DateRange,
-        "Settings" to Icons.Filled.Settings
+        "Home" to Icons.Outlined.Home,
+        "Tasks" to Icons.Outlined.TaskAlt,
+        "Journal" to Icons.Outlined.EditNote,
+        "Progress" to Icons.Outlined.Insights,
+        "Settings" to Icons.Outlined.Settings
     )
 
     Box(Modifier.fillMaxSize()) {
