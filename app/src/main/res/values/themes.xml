@@ -1,7 +1,8 @@
 <resources>
-    <style name="Theme.NoFap" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#0B0F1A</item>
-        <item name="android:statusBarColor">#0B0F1A</item>
-        <item name="android:navigationBarColor">#141A2B</item>
+    <style name="Theme.NoFap" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#E6EDE9</item>
+        <item name="android:statusBarColor">#E6EDE9</item>
+        <item name="android:navigationBarColor">#F7FAF8</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

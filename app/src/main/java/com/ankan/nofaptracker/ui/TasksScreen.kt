@@ -1,154 +1,202 @@
 package com.ankan.nofaptracker.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ankan.nofaptracker.CATEGORIES
 import com.ankan.nofaptracker.Task
 import com.ankan.nofaptracker.TrackerState
+import com.ankan.nofaptracker.dayKey
+import com.ankan.nofaptracker.taskStreak
+import kotlinx.coroutines.delay
 
 @Composable
 fun TasksScreen(
     state: TrackerState,
-    today: String,
+    now: Long,
     onToggle: (Long) -> Unit,
-    onAdd: (String) -> Unit,
+    onAdd: (String, String) -> Unit,
     onDelete: (Long) -> Unit,
+    onCelebrate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
-    val doneSet = state.completions[today] ?: emptySet()
+    val doneIds = state.completions[dayKey(now)] ?: emptySet()
     val total = state.tasks.size
-    val done = state.tasks.count { it.id in doneSet }
-    var showAdd by remember { mutableStateOf(false) }
+    val done = state.tasks.count { it.id in doneIds }
+    val frac by animateFloatAsState(
+        if (total == 0) 0f else done.toFloat() / total, tween(800), label = "ring"
+    )
+    val bestStreak = state.tasks.maxOfOrNull { taskStreak(state, it.id, now) } ?: 0
+    var text by remember { mutableStateOf("") }
+    var cat by remember { mutableStateOf(CATEGORIES.first()) }
 
-    Box(modifier) {
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 100.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item { ScreenTitle("Daily Tasks", "Replace the urge with good habits") }
-            item {
-                AppCard {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Today's progress", fontWeight = FontWeight.SemiBold)
-                        Text("$done / $total", color = cs.primary, fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    AppProgressBar(if (total == 0) 0f else done / total.toFloat())
-                    if (total > 0 && done == total) {
-                        Spacer(Modifier.height(10.dp))
-                        Text("All done. Great discipline today!", color = cs.primary, fontSize = 13.sp)
-                    }
+    Column(
+        modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(Modifier.enter(0)) { ScreenTitle("Daily Tasks", "Replace the urge with good habits") }
+
+        AppCard(Modifier.enter(1)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                val track = cs.surfaceVariant
+                val arc = cs.primary
+                Canvas(Modifier.size(86.dp)) {
+                    val sw = 9.dp.toPx()
+                    val inset = sw / 2f
+                    val s = Size(size.width - sw, size.height - sw)
+                    drawArc(track, 0f, 360f, false, Offset(inset, inset), s, style = Stroke(sw))
+                    drawArc(arc, -90f, 360f * frac, false, Offset(inset, inset), s, style = Stroke(sw, cap = StrokeCap.Round))
+                }
+                Column {
+                    Text("$done / $total", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        if (total > 0 && done == total) "All done. Great discipline today!" else "tasks done today",
+                        fontSize = 13.sp, color = cs.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text("Best habit streak: $bestStreak ${if (bestStreak == 1) "day" else "days"}",
+                        fontSize = 12.5.sp, color = cs.primary, fontWeight = FontWeight.Bold)
                 }
             }
-            if (state.tasks.isEmpty()) {
-                item { Label("No tasks yet. Tap + to add your first one.") }
-            }
-            items(state.tasks, key = { it.id }) { task ->
-                TaskRow(task, task.id in doneSet, { onToggle(task.id) }, { onDelete(task.id) })
-            }
         }
-        FloatingActionButton(
-            onClick = { showAdd = true },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
-            containerColor = cs.primary,
-            contentColor = cs.onPrimary
-        ) { Icon(Icons.Filled.Add, contentDescription = "Add task") }
-    }
 
-    if (showAdd) {
-        var text by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showAdd = false },
-            title = { Text("New daily task") },
-            text = {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    singleLine = true,
-                    label = { Text("e.g. Meditate for 10 minutes") }
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (text.isNotBlank()) onAdd(text)
-                    showAdd = false
-                }) { Text("Add") }
-            },
-            dismissButton = { TextButton(onClick = { showAdd = false }) { Text("Cancel") } }
-        )
+        if (state.tasks.isEmpty()) {
+            Text(
+                "No tasks yet. Add your first one below.",
+                color = cs.onSurfaceVariant, modifier = Modifier.padding(vertical = 18.dp).fillMaxWidth()
+            )
+        }
+        state.tasks.forEachIndexed { i, t ->
+            val isDone = t.id in doneIds
+            TaskRow(
+                task = t, done = isDone, streak = taskStreak(state, t.id, now),
+                onClick = {
+                    if (!isDone && done + 1 == total) onCelebrate()
+                    onToggle(t.id)
+                },
+                onDelete = { onDelete(t.id) },
+                modifier = Modifier.enter(i + 2)
+            )
+        }
+
+        AppCard(Modifier.enter(state.tasks.size + 2)) {
+            Caps("New task")
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = text, onValueChange = { if (it.length <= 60) text = it },
+                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                placeholder = { Text("e.g. Meditate for 10 minutes") }
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CATEGORIES.forEach { c -> SageChip(c, cat == c, { cat = c }) }
+            }
+            Spacer(Modifier.height(12.dp))
+            PButton(
+                "Add task",
+                { if (text.isNotBlank()) { onAdd(text, cat); text = "" } },
+                Modifier.fillMaxWidth(), enabled = text.isNotBlank()
+            )
+        }
     }
 }
 
 @Composable
-private fun TaskRow(task: Task, done: Boolean, onToggle: () -> Unit, onDelete: () -> Unit) {
+private fun TaskRow(
+    task: Task,
+    done: Boolean,
+    streak: Int,
+    onClick: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val cs = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(20.dp)
+    val fill by animateColorAsState(if (done) cs.primary else Color.Transparent, tween(250), label = "fill")
+    val edge by animateColorAsState(if (done) cs.primary else cs.onSurfaceVariant, tween(250), label = "edge")
+    var pop by remember { mutableFloatStateOf(1f) }
+    val scale by animateFloatAsState(pop, spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMedium), label = "pop")
+    LaunchedEffect(done) {
+        if (done) {
+            pop = 0.7f
+            delay(40)
+            pop = 1f
+        }
+    }
+    val shape = RoundedCornerShape(16.dp)
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(cs.surface)
+        modifier.fillMaxWidth().clip(shape).background(cs.surface)
             .border(1.dp, cs.surfaceVariant, shape)
-            .clickable { onToggle() }
-            .padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .pressClick(onClick).padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(
-            Modifier.size(28.dp).clip(CircleShape)
-                .background(if (done) cs.primary else Color.Transparent)
-                .border(2.dp, if (done) cs.primary else cs.onSurfaceVariant, CircleShape),
+            Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.size(26.dp).clip(CircleShape)
+                .background(fill).border(2.dp, edge, CircleShape),
             contentAlignment = Alignment.Center
-        ) {
-            if (done) Icon(Icons.Filled.Check, null, tint = cs.onPrimary, modifier = Modifier.size(18.dp))
+        ) { if (done) Text("✓", color = cs.onPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+        Column(Modifier.weight(1f)) {
+            Text(
+                task.title,
+                color = if (done) cs.onSurfaceVariant else cs.onSurface,
+                textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(task.category, fontSize = 11.sp, color = cs.onSurfaceVariant)
+                Text(
+                    "$streak day streak", fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                    color = if (streak > 0) cs.primary else cs.onSurfaceVariant
+                )
+            }
         }
-        Spacer(Modifier.width(14.dp))
-        Text(
-            task.title,
-            modifier = Modifier.weight(1f),
-            color = if (done) cs.onSurfaceVariant else cs.onSurface,
-            textDecoration = if (done) TextDecoration.LineThrough else null
-        )
         IconButton(onClick = onDelete) {
-            Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = cs.onSurfaceVariant)
+            Icon(Icons.Filled.Delete, contentDescription = "Delete task", tint = cs.onSurfaceVariant)
         }
     }
 }

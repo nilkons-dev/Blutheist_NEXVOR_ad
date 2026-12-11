@@ -18,8 +18,18 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun start() = change { it.copy(startMs = System.currentTimeMillis()) }
     fun setGoal(days: Int) = change { it.copy(goalDays = days) }
-    fun urgeResisted() = change { it.copy(urges = it.urges + 1) }
     fun setWhy(text: String) = change { it.copy(why = text.trim()) }
+
+    /** Quick +1 with no details. */
+    fun urgeResisted() = change { it.copy(urges = it.urges + 1) }
+
+    /** +1 with intensity (1-10), trigger and help indexes (-1 when not chosen). */
+    fun urgeLogged(intensity: Int, trigger: Int, help: Int) = change {
+        it.copy(
+            urges = it.urges + 1,
+            urgeLog = it.urgeLog + UrgeLog(System.currentTimeMillis(), intensity.coerceIn(1, 10), trigger, help)
+        )
+    }
 
     fun reset(reason: String) = change { s ->
         val begin = s.startMs ?: return@change s
@@ -27,12 +37,14 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         s.copy(
             startMs = now,
             bestMs = maxOf(s.bestMs, now - begin),
-            history = s.history + Relapse(begin, now, reason.trim())
+            history = s.history + Relapse(begin, now, reason.trim()),
+            checkinDay = "",
+            checkinMood = 0
         )
     }
 
-    fun addTask(title: String) = change {
-        it.copy(tasks = it.tasks + Task(System.currentTimeMillis(), title.trim()))
+    fun addTask(title: String, category: String) = change {
+        it.copy(tasks = it.tasks + Task(System.currentTimeMillis(), title.trim(), category))
     }
 
     fun deleteTask(id: Long) = change { s -> s.copy(tasks = s.tasks.filter { it.id != id }) }
@@ -43,11 +55,29 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         s.copy(completions = s.completions + (day to next))
     }
 
-    fun addJournal(mood: Int, note: String) = change {
-        it.copy(journal = listOf(JournalEntry(System.currentTimeMillis(), mood, note.trim())) + it.journal)
+    fun addJournal(mood: Int, note: String, tags: List<String>) = change {
+        it.copy(journal = listOf(JournalEntry(System.currentTimeMillis(), mood, note.trim(), tags)) + it.journal)
     }
 
     fun deleteJournal(ms: Long) = change { s -> s.copy(journal = s.journal.filter { it.ms != ms }) }
+
+    fun checkIn(mood: Int, day: String) = change {
+        it.copy(
+            checkinDay = day,
+            checkinMood = mood,
+            journal = listOf(JournalEntry(System.currentTimeMillis(), mood, "", listOf("Check-in"))) + it.journal
+        )
+    }
+
+    fun markPanicUsed() {
+        if (!_state.value.panicUsed) change { it.copy(panicUsed = true) }
+    }
+
+    fun setTheme(mode: Int) = change { it.copy(themeMode = mode, accent = 0) }
+    fun setAccent(index: Int) = change { it.copy(accent = index) }
+    fun setPin(pin: String) = change { it.copy(pin = pin) }
+
+    fun exportText(): String = repo.export(_state.value)
 
     fun eraseAll() {
         repo.clear()
