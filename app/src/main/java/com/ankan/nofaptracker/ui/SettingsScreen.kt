@@ -168,7 +168,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(16.dp))
             Text("Text size", fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(10.dp))
-            SegControl(listOf("Small", "Normal", "Large"), cfg.textScale) { v -> onSettings { it.copy(textScale = v) } }
+            SegControl(listOf("Small", "Normal", "Large"), cfg.textScale, { v -> onSettings { it.copy(textScale = v) } })
             Spacer(Modifier.height(8.dp))
             SwitchRow("Animations", "Entrance, tree and button motion.", cfg.animations) { v -> onSettings { it.copy(animations = v) } }
             SwitchRow("Growing tree", "Show the tree on the Home screen.", cfg.showTree) { v -> onSettings { it.copy(showTree = v) } }
