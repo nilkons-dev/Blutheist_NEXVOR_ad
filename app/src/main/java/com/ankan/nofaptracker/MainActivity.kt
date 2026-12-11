@@ -2,7 +2,19 @@ package com.ankan.nofaptracker
 
 import android.app.Activity
 import android.content.Intent
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.Spring
@@ -63,7 +75,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AppRoot(vm: TrackerViewModel = viewModel()) {
     val state by vm.state.collectAsState()
-    NoFapTheme(state.themeMode, state.accent) { AppContent(vm, state) }
+    NoFapTheme(state.themeMode, state.accent, textScaleValue(state.settings.textScale), state.settings.animations) { AppContent(vm, state) }
 }
 
 @Composable
@@ -72,6 +84,8 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
     val dark = isDarkMode(state.themeMode, isSystemInDarkTheme())
     val view = LocalView.current
     val context = LocalContext.current
+    val cfg = state.settings
+    val haptic = LocalHapticFeedback.current
     val bg = cs.background.toArgb()
     val bar = cs.surface.toArgb()
     if (!view.isInEditMode) {
@@ -83,11 +97,33 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
                 val c = WindowCompat.getInsetsController(window, view)
                 c.isAppearanceLightStatusBars = !dark
                 c.isAppearanceLightNavigationBars = !dark
+                if (cfg.secureScreen) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
         }
     }
 
     var unlocked by rememberSaveable { mutableStateOf(false) }
+
+    // Ask for notification permission once when the app opens (Android 13+).
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        if (cfg.notify && Build.VERSION.SDK_INT >= 33 && !Notifier.canPost(context)) {
+            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    // Keep reminders in line with the settings and the streak.
+    LaunchedEffect(state.settings, state.startMs) { ReminderScheduler.scheduleAll(context, state) }
+
+    // Lock again when the user leaves the app, if they asked for it.
+    val lifecycle = (view.context as? ComponentActivity)?.lifecycle
+    DisposableEffect(lifecycle, cfg.lockOnLeave, state.pin) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && cfg.lockOnLeave && state.pin.isNotEmpty()) unlocked = false
+        }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
     if (state.pin.isNotEmpty() && !unlocked) {
         LockScreen(state.pin) { unlocked = true }
         return
@@ -101,6 +137,10 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
     }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var burst by remember { mutableIntStateOf(0) }
+    val celebrate = {
+        if (cfg.confetti) burst += 1
+        if (cfg.haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
     val today = dayKey(now)
     val doneToday = state.completions[today] ?: emptySet()
     val tasksDone = state.tasks.count { it.id in doneToday }
@@ -150,7 +190,6 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
             when (tab) {
                 0 -> HomeScreen(
                     state = state, now = now, tasksDone = tasksDone, tasksTotal = state.tasks.size,
-                    isDark = dark,
                     onStart = vm::start,
                     onReset = vm::reset,
                     onQuickUrge = vm::urgeResisted,
@@ -158,8 +197,7 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
                     onGoal = vm::setGoal,
                     onCheckIn = { mood -> vm.checkIn(mood, today) },
                     onPanicUsed = vm::markPanicUsed,
-                    onToggleTheme = { vm.setTheme(if (dark) 0 else 1) },
-                    onCelebrate = { burst += 1 },
+                    onCelebrate = celebrate,
                     modifier = mod
                 )
                 1 -> TasksScreen(
@@ -167,7 +205,11 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
                     onToggle = { id -> vm.toggleTask(id, today) },
                     onAdd = vm::addTask,
                     onDelete = vm::deleteTask,
-                    onCelebrate = { burst += 1 },
+                    onCelebrate = celebrate,
+                    onCompleted = {
+                        if (cfg.sound) Sfx.playComplete(context)
+                        if (cfg.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    },
                     modifier = mod
                 )
                 2 -> JournalScreen(state, vm::addJournal, vm::deleteJournal, mod)
@@ -177,6 +219,16 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
                     onWhy = vm::setWhy,
                     onTheme = vm::setTheme,
                     onAccent = vm::setAccent,
+                    onGoal = vm::setGoal,
+                    onSettings = vm::updateSettings,
+                    onTestNotification = {
+                        if (Notifier.canPost(context)) {
+                            val (title, body) = buildMessage(SLOT_TEST, state, System.currentTimeMillis())
+                            Notifier.show(context, SLOT_TEST, title, body)
+                        } else {
+                            Toast.makeText(context, "Allow notifications first, then tap again", Toast.LENGTH_SHORT).show()
+                        }
+                    },
                     onSetPin = { pin -> vm.setPin(pin); unlocked = true },
                     onExport = {
                         val send = Intent(Intent.ACTION_SEND).apply {

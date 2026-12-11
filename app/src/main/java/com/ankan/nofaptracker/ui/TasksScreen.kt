@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,6 +52,10 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ankan.nofaptracker.CATEGORIES
+import com.ankan.nofaptracker.DAY_MS
+import com.ankan.nofaptracker.SUGGESTIONS
+import com.ankan.nofaptracker.longDate
+import com.ankan.nofaptracker.weekdayLetter
 import com.ankan.nofaptracker.Task
 import com.ankan.nofaptracker.TrackerState
 import com.ankan.nofaptracker.dayKey
@@ -64,6 +70,7 @@ fun TasksScreen(
     onAdd: (String, String) -> Unit,
     onDelete: (Long) -> Unit,
     onCelebrate: () -> Unit,
+    onCompleted: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
@@ -81,7 +88,7 @@ fun TasksScreen(
         modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Box(Modifier.enter(0)) { ScreenTitle("Daily Tasks", "Replace the urge with good habits") }
+        Box(Modifier.enter(0)) { ScreenTitle("Daily Tasks", longDate(now)) }
 
         AppCard(Modifier.enter(1)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -107,6 +114,53 @@ fun TasksScreen(
             }
         }
 
+        AppCard(Modifier.enter(2)) {
+            val week = (6 downTo 0).map { o ->
+                val ms = now - o * DAY_MS
+                val ids = state.completions[dayKey(ms)] ?: emptySet()
+                val c = state.tasks.count { it.id in ids }
+                Triple(weekdayLetter(ms), if (total == 0) 0f else c.toFloat() / total, o == 0)
+            }
+            val avg = if (week.isEmpty()) 0 else (week.map { it.second }.average() * 100).toInt()
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Caps("Last 7 days")
+                Caps("$avg% average", color = cs.primary)
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth().height(78.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Bottom
+            ) {
+                week.forEach { (letter, ratio, today) ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            Modifier.width(22.dp).height(54.dp).clip(RoundedCornerShape(6.dp)).background(cs.surfaceVariant),
+                            contentAlignment = Alignment.BottomCenter
+                        ) {
+                            Box(
+                                Modifier.width(22.dp).height((54f * ratio).dp)
+                                    .clip(RoundedCornerShape(6.dp)).background(cs.primary)
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            letter, fontSize = 11.sp,
+                            fontWeight = if (today) FontWeight.ExtraBold else FontWeight.Normal,
+                            color = if (today) cs.primary else cs.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+            val cats = CATEGORIES.mapNotNull { c ->
+                val list = state.tasks.filter { it.category == c }
+                if (list.isEmpty()) null else "$c ${list.count { it.id in doneIds }}/${list.size}"
+            }
+            if (cats.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(cats.joinToString("   "), fontSize = 12.sp, color = cs.onSurfaceVariant)
+            }
+        }
+
         if (state.tasks.isEmpty()) {
             Text(
                 "No tasks yet. Add your first one below.",
@@ -118,15 +172,18 @@ fun TasksScreen(
             TaskRow(
                 task = t, done = isDone, streak = taskStreak(state, t.id, now),
                 onClick = {
-                    if (!isDone && done + 1 == total) onCelebrate()
+                    if (!isDone) {
+                        onCompleted()
+                        if (done + 1 == total) onCelebrate()
+                    }
                     onToggle(t.id)
                 },
                 onDelete = { onDelete(t.id) },
-                modifier = Modifier.enter(i + 2)
+                modifier = Modifier.enter(i + 3)
             )
         }
 
-        AppCard(Modifier.enter(state.tasks.size + 2)) {
+        AppCard(Modifier.enter(state.tasks.size + 3)) {
             Caps("New task")
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
@@ -134,6 +191,16 @@ fun TasksScreen(
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                 placeholder = { Text("e.g. Meditate for 10 minutes") }
             )
+            val titles = state.tasks.map { it.title.lowercase() }
+            val ideas = SUGGESTIONS.filter { it.first.lowercase() !in titles }.take(5)
+            if (ideas.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text("Ideas", fontSize = 12.sp, color = cs.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ideas.forEach { (title, c) -> SageChip(title, text == title, { text = title; cat = c }) }
+                }
+            }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CATEGORIES.forEach { c -> SageChip(c, cat == c, { cat = c }) }

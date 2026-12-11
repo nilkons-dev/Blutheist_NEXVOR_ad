@@ -114,6 +114,29 @@ private val ROAD = listOf(
     90 to ("New baseline" to "The old habit loses its grip.")
 )
 
+@Composable
+private fun ReportRow(label: String, value: String, delta: Int, unit: String) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 5.dp),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = cs.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(value, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+            Text(
+                when {
+                    delta > 0 -> "+$delta$unit"
+                    delta < 0 -> "$delta$unit"
+                    else -> "same"
+                },
+                fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                color = if (delta >= 0) cs.primary else LocalSage.current.coral
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Overview(state: TrackerState, now: Long, current: Long) {
@@ -121,6 +144,30 @@ private fun Overview(state: TrackerState, now: Long, current: Long) {
     val days = current / DAY_MS
     val best = maxOf(state.bestMs, current) / DAY_MS
     TileRow("$days" to "Current", "$best" to "Best", "${state.history.size}" to "Resets")
+
+    fun taskAvg(from: Int): Int {
+        if (state.tasks.isEmpty()) return 0
+        val vals = (from until from + 7).map { o ->
+            val ids = state.completions[dayKey(now - o * DAY_MS)] ?: emptySet()
+            state.tasks.count { it.id in ids }.toFloat() / state.tasks.size
+        }
+        return (vals.average() * 100).toInt()
+    }
+    val tasksNow = taskAvg(0)
+    val tasksPrev = taskAvg(7)
+    val urgesNow = state.urgeLog.count { it.ms > now - 7 * DAY_MS }
+    val urgesPrev = state.urgeLog.count { it.ms > now - 14 * DAY_MS && it.ms <= now - 7 * DAY_MS }
+    val notesNow = state.journal.count { it.ms > now - 7 * DAY_MS }
+    val notesPrev = state.journal.count { it.ms > now - 14 * DAY_MS && it.ms <= now - 7 * DAY_MS }
+    AppCard {
+        Caps("Weekly report")
+        Spacer(Modifier.height(10.dp))
+        ReportRow("Task completion", "$tasksNow%", tasksNow - tasksPrev, "%")
+        ReportRow("Urges beaten", "$urgesNow", urgesNow - urgesPrev, "")
+        ReportRow("Journal entries", "$notesNow", notesNow - notesPrev, "")
+        Spacer(Modifier.height(6.dp))
+        Text("Compared with the 7 days before.", fontSize = 12.sp, color = cs.onSurfaceVariant)
+    }
 
     val dayList = (6 downTo 0).map { now - it * DAY_MS }
     val values = dayList.map { ms ->

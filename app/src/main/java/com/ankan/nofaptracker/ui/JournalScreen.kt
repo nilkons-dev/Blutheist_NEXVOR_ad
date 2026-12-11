@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,7 +48,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ankan.nofaptracker.DAY_MS
 import com.ankan.nofaptracker.JournalEntry
+import com.ankan.nofaptracker.dayKey
 import com.ankan.nofaptracker.MOODS
 import com.ankan.nofaptracker.TAGS
 import com.ankan.nofaptracker.TrackerState
@@ -69,6 +72,16 @@ fun JournalScreen(
     var openMs by remember { mutableStateOf<Long?>(null) }
     val recent = state.journal.take(7).reversed().map { it.mood }
     val avg = if (recent.isEmpty()) 0.0 else recent.average()
+    var filter by remember { mutableIntStateOf(0) }
+    val allAvg = if (state.journal.isEmpty()) 0.0 else state.journal.map { it.mood }.average()
+    val nowMs = System.currentTimeMillis()
+    val writtenDays = state.journal.map { dayKey(it.ms) }.toSet()
+    var streak = 0
+    var off = if (dayKey(nowMs) in writtenDays) 0 else 1
+    while (off < 400 && dayKey(nowMs - off * DAY_MS) in writtenDays) { streak++; off++ }
+    val topTag = state.journal.flatMap { it.tags }.filter { it != "Check-in" }
+        .groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+    val shown = if (filter == 0) state.journal else state.journal.filter { it.mood == filter }
 
     Column(
         modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
@@ -86,7 +99,16 @@ fun JournalScreen(
             else Text("Add a couple of entries to see your trend.", color = cs.onSurfaceVariant, fontSize = 13.sp)
         }
 
-        AppCard(Modifier.enter(2)) {
+        Row(Modifier.fillMaxWidth().enter(2), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            JournalStat("${state.journal.size}", "Entries", Modifier.weight(1f))
+            JournalStat(if (state.journal.isEmpty()) "-" else "%.1f".format(allAvg), "Avg mood / 5", Modifier.weight(1f))
+            JournalStat("$streak", if (streak == 1) "Day streak" else "Days streak", Modifier.weight(1f))
+        }
+        if (topTag != null) {
+            Text("Most common feeling tag: $topTag", fontSize = 12.5.sp, color = cs.onSurfaceVariant, modifier = Modifier.padding(start = 2.dp))
+        }
+
+        AppCard(Modifier.enter(3)) {
             Caps("Today's prompt")
             Spacer(Modifier.height(6.dp))
             Text(dailyPrompt(), fontWeight = FontWeight.SemiBold, lineHeight = 22.sp)
@@ -94,7 +116,7 @@ fun JournalScreen(
             PButton("Write about this", { text = dailyPrompt() + "\n" }, kind = BtnKind.Secondary)
         }
 
-        AppCard(Modifier.enter(3)) {
+        AppCard(Modifier.enter(4)) {
             Text("How are you feeling?", fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -122,12 +144,34 @@ fun JournalScreen(
             }, Modifier.fillMaxWidth())
         }
 
-        Caps("${state.journal.size} entries", Modifier.padding(start = 2.dp, top = 4.dp))
-        if (state.journal.isEmpty()) {
-            Text("No entries yet.", color = cs.onSurfaceVariant, modifier = Modifier.padding(vertical = 10.dp))
+        Caps(
+            if (filter == 0) "${state.journal.size} entries" else "${shown.size} of ${state.journal.size} entries",
+            Modifier.padding(start = 2.dp, top = 4.dp)
+        )
+        if (state.journal.isNotEmpty()) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SageChip("All", filter == 0, { filter = 0 })
+                MOODS.forEach { m -> SageChip(m.label, filter == m.value, { filter = m.value }) }
+            }
         }
-        state.journal.forEach { e ->
+        if (shown.isEmpty()) {
+            Text(
+                if (state.journal.isEmpty()) "No entries yet. Your first one takes less than a minute." else "No entries with this mood.",
+                color = cs.onSurfaceVariant, modifier = Modifier.padding(vertical = 10.dp)
+            )
+        }
+        shown.forEach { e ->
             EntryCard(e, openMs == e.ms, { openMs = if (openMs == e.ms) null else e.ms }, { onDelete(e.ms) })
+        }
+    }
+}
+
+@Composable
+private fun JournalStat(value: String, label: String, modifier: Modifier) {
+    AppCard(modifier) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(value, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+            Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

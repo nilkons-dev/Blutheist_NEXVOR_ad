@@ -75,6 +75,7 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setTheme(mode: Int) = change { it.copy(themeMode = mode, accent = 0) }
     fun setAccent(index: Int) = change { it.copy(accent = index) }
+    fun updateSettings(f: (AppSettings) -> AppSettings) = change { it.copy(settings = f(it.settings)) }
     fun setPin(pin: String) = change { it.copy(pin = pin) }
 
     fun exportText(): String = repo.export(_state.value)

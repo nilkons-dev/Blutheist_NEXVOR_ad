@@ -30,12 +30,13 @@ class TrackerRepository(context: Context) {
             urges = prefs.getInt("urges", 0),
             why = prefs.getString("why", "") ?: "",
             urgeLog = parseUrgeLog(prefs.getString("ulog", "[]")),
-            themeMode = prefs.getInt("theme", 0),
+            themeMode = prefs.getInt("themeMode", 2),
             accent = prefs.getInt("accent", 0),
             pin = prefs.getString("pin", "") ?: "",
             checkinDay = prefs.getString("checkinDay", "") ?: "",
             checkinMood = prefs.getInt("checkinMood", 0),
-            panicUsed = prefs.getBoolean("panicUsed", false)
+            panicUsed = prefs.getBoolean("panicUsed", false),
+            settings = parseSettings(prefs.getString("settings", "{}"))
         )
     }
 
@@ -54,7 +55,8 @@ class TrackerRepository(context: Context) {
             .putInt("urges", s.urges)
             .putString("why", s.why)
             .putString("ulog", urgeJson(s).toString())
-            .putInt("theme", s.themeMode)
+            .putInt("themeMode", s.themeMode)
+            .putString("settings", settingsJson(s.settings).toString())
             .putInt("accent", s.accent)
             .putString("pin", s.pin)
             .putString("checkinDay", s.checkinDay)
@@ -156,4 +158,49 @@ class TrackerRepository(context: Context) {
             UrgeLog(o.getLong("ms"), o.getInt("i"), o.optInt("t", -1), o.optInt("h", -1))
         }
     } catch (e: Exception) { emptyList() }
+
+    private fun settingsJson(c: AppSettings): JSONObject = JSONObject()
+        .put("name", c.name).put("aff", c.affirmation).put("ts", c.textScale)
+        .put("tree", c.showTree).put("hWeek", c.homeWeek).put("hStats", c.homeStats)
+        .put("hMile", c.homeMilestone).put("hCheck", c.homeCheckin).put("hTool", c.homeToolkit)
+        .put("hWhy", c.homeWhy).put("hQuote", c.homeQuote).put("hGoals", c.homeGoals)
+        .put("sound", c.sound).put("haptic", c.haptics).put("confetti", c.confetti)
+        .put("anim", c.animations).put("notify", c.notify)
+        .put("mOn", c.morningOn).put("mMin", c.morningMin)
+        .put("nOn", c.noonOn).put("nMin", c.noonMin)
+        .put("eOn", c.eveningOn).put("eMin", c.eveningMin)
+        .put("mileN", c.milestoneNotify).put("lockLeave", c.lockOnLeave).put("secure", c.secureScreen)
+
+    private fun parseSettings(json: String?): AppSettings = try {
+        val o = JSONObject(json ?: "{}")
+        val d = AppSettings()
+        AppSettings(
+            name = o.optString("name", d.name),
+            affirmation = o.optString("aff", d.affirmation),
+            textScale = o.optInt("ts", d.textScale).coerceIn(0, 2),
+            showTree = o.optBoolean("tree", d.showTree),
+            homeWeek = o.optBoolean("hWeek", d.homeWeek),
+            homeStats = o.optBoolean("hStats", d.homeStats),
+            homeMilestone = o.optBoolean("hMile", d.homeMilestone),
+            homeCheckin = o.optBoolean("hCheck", d.homeCheckin),
+            homeToolkit = o.optBoolean("hTool", d.homeToolkit),
+            homeWhy = o.optBoolean("hWhy", d.homeWhy),
+            homeQuote = o.optBoolean("hQuote", d.homeQuote),
+            homeGoals = o.optBoolean("hGoals", d.homeGoals),
+            sound = o.optBoolean("sound", d.sound),
+            haptics = o.optBoolean("haptic", d.haptics),
+            confetti = o.optBoolean("confetti", d.confetti),
+            animations = o.optBoolean("anim", d.animations),
+            notify = o.optBoolean("notify", d.notify),
+            morningOn = o.optBoolean("mOn", d.morningOn),
+            morningMin = o.optInt("mMin", d.morningMin).coerceIn(0, 1439),
+            noonOn = o.optBoolean("nOn", d.noonOn),
+            noonMin = o.optInt("nMin", d.noonMin).coerceIn(0, 1439),
+            eveningOn = o.optBoolean("eOn", d.eveningOn),
+            eveningMin = o.optInt("eMin", d.eveningMin).coerceIn(0, 1439),
+            milestoneNotify = o.optBoolean("mileN", d.milestoneNotify),
+            lockOnLeave = o.optBoolean("lockLeave", d.lockOnLeave),
+            secureScreen = o.optBoolean("secure", d.secureScreen)
+        )
+    } catch (e: Exception) { AppSettings() }
 }

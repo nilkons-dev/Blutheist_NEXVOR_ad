@@ -62,7 +62,10 @@ import com.ankan.nofaptracker.TrackerState
 import com.ankan.nofaptracker.dailyQuote
 import com.ankan.nofaptracker.dayKey
 import com.ankan.nofaptracker.greeting
+import com.ankan.nofaptracker.formatDate
 import com.ankan.nofaptracker.nextRank
+import com.ankan.nofaptracker.nextTreeStage
+import com.ankan.nofaptracker.treeStage
 import com.ankan.nofaptracker.rankFor
 import com.ankan.nofaptracker.timeParts
 import java.util.Calendar
@@ -76,7 +79,6 @@ fun HomeScreen(
     now: Long,
     tasksDone: Int,
     tasksTotal: Int,
-    isDark: Boolean,
     onStart: () -> Unit,
     onReset: (String) -> Unit,
     onQuickUrge: () -> Unit,
@@ -84,11 +86,11 @@ fun HomeScreen(
     onGoal: (Int) -> Unit,
     onCheckIn: (Int) -> Unit,
     onPanicUsed: () -> Unit,
-    onToggleTheme: () -> Unit,
     onCelebrate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
+    val cfg = state.settings
     var showReset by remember { mutableStateOf(false) }
     var showUrge by remember { mutableStateOf(false) }
     var panicTab by remember { mutableStateOf<Int?>(null) }
@@ -112,24 +114,19 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(greeting(), fontSize = 14.sp, color = cs.onSurfaceVariant)
-                Text("Stay Strong", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                Text(
+                    cfg.name.trim().ifEmpty { "Stay Strong" },
+                    fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1
+                )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                val gold = LocalSage.current.gold
-                Box(
-                    Modifier.clip(RoundedCornerShape(50)).background(gold.copy(alpha = 0.14f))
-                        .border(1.dp, gold.copy(alpha = 0.5f), RoundedCornerShape(50))
-                        .padding(horizontal = 13.dp, vertical = 7.dp)
-                ) { Text(rankFor(days), color = gold, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
-                Box(
-                    Modifier.size(38.dp).clip(CircleShape).background(cs.surface)
-                        .border(1.dp, cs.surfaceVariant, CircleShape)
-                        .pressClick(onToggleTheme),
-                    contentAlignment = Alignment.Center
-                ) { AppIcon(if (isDark) IconLightMode else IconDarkMode, size = 20.dp, tint = cs.onSurface) }
-            }
+            val gold = LocalSage.current.gold
+            Box(
+                Modifier.clip(RoundedCornerShape(50)).background(gold.copy(alpha = 0.14f))
+                    .border(1.dp, gold.copy(alpha = 0.5f), RoundedCornerShape(50))
+                    .padding(horizontal = 13.dp, vertical = 7.dp)
+            ) { Text(rankFor(days), color = gold, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
         }
 
         // Hero
@@ -147,34 +144,51 @@ fun HomeScreen(
             }
         } else {
             Column(Modifier.enter(1)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Clean for", color = cs.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                        val big = when {
+                            days < 10 -> 96.sp
+                            days < 100 -> 84.sp
+                            else -> 62.sp
+                        }
                         Text(
                             "${rememberCount(days.toInt())}",
-                            fontSize = 104.sp, fontWeight = FontWeight.ExtraBold, color = cs.primary,
-                            letterSpacing = (-4).sp, lineHeight = 104.sp
+                            fontSize = big, fontWeight = FontWeight.ExtraBold, color = cs.primary,
+                            letterSpacing = (-3).sp, lineHeight = big, maxLines = 1
+                        )
+                        Text(
+                            "${if (days == 1L) "day" else "days"} · %02d:%02d:%02d".format(t.h, t.m, t.s),
+                            fontSize = 18.sp, fontWeight = FontWeight.Bold
                         )
                     }
-                    GrowingTree(days.toInt(), Modifier.size(150.dp))
+                    if (cfg.showTree) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            GrowingTree(days.toInt(), Modifier.size(width = 168.dp, height = 196.dp))
+                            Text(treeStage(days), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = cs.primary)
+                        }
+                    }
                 }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "${if (days == 1L) "day" else "days"} · %02d:%02d:%02d".format(t.h, t.m, t.s),
-                    fontSize = 20.sp, fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
                 GoalStrip(progress)
                 Spacer(Modifier.height(8.dp))
+                val left = (state.goalDays - days).coerceAtLeast(0)
                 Text(
-                    "Goal ${state.goalDays} days · ${(progress * 100).toInt()}% · ${rankFor(days)}",
+                    "Goal ${state.goalDays} days · ${(progress * 100).toInt()}% · " +
+                        (if (left == 0L) "goal reached" else "$left ${if (left == 1L) "day" else "days"} left"),
                     color = cs.onSurfaceVariant, fontSize = 13.sp
+                )
+                val nt = nextTreeStage(days)
+                Text(
+                    "Since ${formatDate(start)}" +
+                        (if (nt != null && cfg.showTree) " · ${nt.second} in ${nt.first - days} ${if (nt.first - days == 1L) "day" else "days"}" else ""),
+                    color = cs.onSurfaceVariant, fontSize = 12.5.sp
                 )
             }
         }
 
         // Week
-        AppCard(Modifier.enter(2)) {
+        if (cfg.homeWeek) AppCard(Modifier.enter(2)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Caps("This week")
                 Caps("${minOf(7L, days + 1)}/7 clean", color = cs.primary)
@@ -191,14 +205,14 @@ fun HomeScreen(
         }
 
         // Stats
-        Row(Modifier.fillMaxWidth().enter(3), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (cfg.homeStats) Row(Modifier.fillMaxWidth().enter(3), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatTile("${rememberCount(state.urges)}", "Urges beaten", Modifier.weight(1f))
             StatTile("$tasksDone/$tasksTotal", "Tasks today", Modifier.weight(1f))
             StatTile("${rememberCount(best.toInt())}", "Best streak", Modifier.weight(1f))
         }
 
         // Next milestone
-        if (start != null) {
+        if (start != null && cfg.homeMilestone) {
             AppCard(Modifier.enter(4)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Caps("Next milestone")
@@ -218,7 +232,7 @@ fun HomeScreen(
         }
 
         // Check-in
-        AppCard(Modifier.enter(5)) {
+        if (cfg.homeCheckin) AppCard(Modifier.enter(5)) {
             Caps("Daily check-in")
             Spacer(Modifier.height(8.dp))
             if (checkedToday) {
@@ -257,7 +271,7 @@ fun HomeScreen(
         }
 
         // Toolkit
-        Column(Modifier.enter(8), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (cfg.homeToolkit) Column(Modifier.enter(8), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Caps("Urge toolkit")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf(IconBreathe to "Breathe", IconGround to "Ground", IconMove to "Move", IconWhy to "My why")
@@ -276,19 +290,19 @@ fun HomeScreen(
             }
         }
 
-        if (state.why.isNotBlank()) {
+        if (cfg.homeWhy && state.why.isNotBlank()) {
             AppCard(Modifier.enter(9)) {
                 Caps("My why")
                 Spacer(Modifier.height(6.dp))
                 Text(state.why, lineHeight = 22.sp)
             }
         }
-        AppCard(Modifier.enter(10)) {
+        if (cfg.homeQuote) AppCard(Modifier.enter(10)) {
             Caps("Daily motivation")
             Spacer(Modifier.height(6.dp))
-            Text(dailyQuote(), fontStyle = FontStyle.Italic, lineHeight = 22.sp)
+            Text(cfg.affirmation.trim().ifEmpty { dailyQuote() }, fontStyle = FontStyle.Italic, lineHeight = 22.sp)
         }
-        AppCard(Modifier.enter(11)) {
+        if (cfg.homeGoals) AppCard(Modifier.enter(11)) {
             Caps("Goal (days)")
             Spacer(Modifier.height(10.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -369,48 +383,6 @@ private fun GoalStrip(progress: Float) {
                 else -> cs.surfaceVariant
             }
             Box(Modifier.weight(1f).height(26.dp).clip(RoundedCornerShape(3.dp)).background(color))
-        }
-    }
-}
-
-/** A small tree that grows taller and fuller with every clean day. */
-@Composable
-fun GrowingTree(days: Int, modifier: Modifier = Modifier) {
-    val cs = MaterialTheme.colorScheme
-    val coral = LocalSage.current.coral
-    val grow = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { grow.animateTo(1f, tween(1500, easing = FastOutSlowInEasing)) }
-    val sway by rememberInfiniteTransition(label = "sway").animateFloat(
-        -2f, 2f, infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "s"
-    )
-    val ground = cs.surfaceVariant
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val d = days.coerceAtMost(40)
-        val g = grow.value
-        val trunkH = (0.2f + d * 0.016f).coerceAtMost(0.62f) * h * g
-        val crown = (0.12f + d * 0.011f).coerceAtMost(0.34f) * w * g
-        val baseY = h * 0.93f
-        val cx = w / 2f
-        drawOval(ground, Offset(cx - w * 0.3f, baseY - 6f), Size(w * 0.6f, 12f))
-        rotate(sway, Offset(cx, baseY)) {
-            drawLine(
-                Color(0xFF7A5A3C), Offset(cx, baseY), Offset(cx, baseY - trunkH),
-                strokeWidth = (4f + d * 0.35f).coerceAtMost(14f), cap = StrokeCap.Round
-            )
-            val n = (4 + d * 3).coerceAtMost(46)
-            val crownY = baseY - trunkH
-            for (i in 0 until n) {
-                val a = i * 2.39996f
-                val r = crown * sqrt((i + 0.5f) / n)
-                val col = if (i % 3 == 0) coral else cs.primary
-                drawCircle(
-                    col.copy(alpha = 0.55f + 0.45f * ((i * 7) % 10) / 10f),
-                    radius = (w * 0.045f + crown / 9f) * g,
-                    center = Offset(cx + r * cos(a), crownY + r * sin(a) * 0.85f)
-                )
-            }
         }
     }
 }

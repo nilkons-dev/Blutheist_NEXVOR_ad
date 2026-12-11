@@ -123,10 +123,13 @@ fun AppProgressBar(
 /** Fade and slide in, staggered by index. Plays once when the item first appears. */
 @Composable
 fun Modifier.enter(index: Int): Modifier {
-    val a = remember { Animatable(0f) }
+    val enabled = LocalAnimations.current
+    val a = remember { Animatable(if (enabled) 0f else 1f) }
     LaunchedEffect(Unit) {
-        delay(index * 55L)
-        a.animateTo(1f, tween(550, easing = FastOutSlowInEasing))
+        if (enabled) {
+            delay(index.coerceAtMost(12) * 55L)
+            a.animateTo(1f, tween(550, easing = FastOutSlowInEasing))
+        }
     }
     return this.graphicsLayer {
         alpha = a.value

@@ -11,11 +11,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 
 /** Extra Sage colors that Material3 has no slot for. */
 class SageExtras(val coral: Color, val gold: Color, val isDark: Boolean)
 
 val LocalSage = staticCompositionLocalOf { SageExtras(Color(0xFFC8553D), Color(0xFF9A6A12), false) }
+
+/** False when the user turned animations off in Settings. */
+val LocalAnimations = staticCompositionLocalOf { true }
 
 val LIGHT_ACCENTS = listOf(
     Color(0xFF1F5C4A), Color(0xFF2F5D8A), Color(0xFF7A4E9B), Color(0xFFB5532F), Color(0xFF3C3C3C)
@@ -35,7 +40,13 @@ private fun Color.smooth(): Color =
     animateColorAsState(this, tween(450), label = "themeColor").value
 
 @Composable
-fun NoFapTheme(mode: Int, accent: Int, content: @Composable () -> Unit) {
+fun NoFapTheme(
+    mode: Int,
+    accent: Int,
+    textScale: Float = 1f,
+    animations: Boolean = true,
+    content: @Composable () -> Unit
+) {
     val dark = isDarkMode(mode, isSystemInDarkTheme())
     val palette = if (dark) DARK_ACCENTS else LIGHT_ACCENTS
     val acc = palette[accent.coerceIn(0, palette.lastIndex)]
@@ -64,7 +75,12 @@ fun NoFapTheme(mode: Int, accent: Int, content: @Composable () -> Unit) {
             error = danger, secondary = extras.coral, outline = line
         )
     }
-    CompositionLocalProvider(LocalSage provides extras) {
+    val base = LocalDensity.current
+    CompositionLocalProvider(
+        LocalSage provides extras,
+        LocalAnimations provides animations,
+        LocalDensity provides Density(base.density, base.fontScale * textScale)
+    ) {
         MaterialTheme(colorScheme = scheme, content = content)
     }
 }

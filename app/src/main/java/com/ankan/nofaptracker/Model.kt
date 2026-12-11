@@ -6,7 +6,7 @@ import java.util.Date
 import java.util.Locale
 
 const val DAY_MS = 86_400_000L
-const val APP_VERSION = "1.2.0"
+const val APP_VERSION = "1.3.0"
 val MILESTONES = listOf(1, 3, 7, 14, 30, 60, 90, 180, 365)
 val GOALS = listOf(7, 14, 30, 60, 90, 180, 365)
 val RANKS = listOf(
@@ -25,6 +25,12 @@ val PROMPTS = listOf(
     "What triggered me most this week, and what helped?",
     "Who am I becoming by staying on this path?",
     "What will I do the next time an urge hits at night?"
+)
+val SUGGESTIONS = listOf(
+    "Take a cold shower" to "Body", "Go for a 20 minute walk" to "Body",
+    "Meditate for 10 minutes" to "Mind", "Write 3 things I am grateful for" to "Mind",
+    "Study for 30 minutes" to "Focus", "No phone in bed" to "Focus",
+    "Plan tomorrow before sleeping" to "Focus", "Stretch for 10 minutes" to "Body"
 )
 val DEFAULT_TASKS = listOf(
     Task(1, "Drink 2L of water", "Body"),
@@ -65,14 +71,65 @@ data class TrackerState(
     val urges: Int = 0,
     val why: String = "",
     val urgeLog: List<UrgeLog> = emptyList(),
-    /** 0 = light, 1 = dark, 2 = follow system */
-    val themeMode: Int = 0,
+    /** 0 = light, 1 = dark, 2 = follow system (default) */
+    val themeMode: Int = 2,
     val accent: Int = 0,
     val pin: String = "",
     val checkinDay: String = "",
     val checkinMood: Int = 0,
-    val panicUsed: Boolean = false
+    val panicUsed: Boolean = false,
+    val settings: AppSettings = AppSettings()
 )
+
+/** User customisation. Stored as one JSON object. Times are minutes after midnight. */
+data class AppSettings(
+    val name: String = "",
+    val affirmation: String = "",
+    /** 0 = small, 1 = normal, 2 = large */
+    val textScale: Int = 1,
+    val showTree: Boolean = true,
+    val homeWeek: Boolean = true,
+    val homeStats: Boolean = true,
+    val homeMilestone: Boolean = true,
+    val homeCheckin: Boolean = false,
+    val homeToolkit: Boolean = false,
+    val homeWhy: Boolean = false,
+    val homeQuote: Boolean = false,
+    val homeGoals: Boolean = false,
+    val sound: Boolean = true,
+    val haptics: Boolean = true,
+    val confetti: Boolean = true,
+    val animations: Boolean = true,
+    val notify: Boolean = true,
+    val morningOn: Boolean = true,
+    val morningMin: Int = 8 * 60,
+    val noonOn: Boolean = true,
+    val noonMin: Int = 14 * 60,
+    val eveningOn: Boolean = true,
+    val eveningMin: Int = 21 * 60 + 30,
+    val milestoneNotify: Boolean = true,
+    val lockOnLeave: Boolean = false,
+    val secureScreen: Boolean = false
+)
+
+fun textScaleValue(i: Int): Float = when (i) { 0 -> 0.9f; 2 -> 1.15f; else -> 1f }
+
+fun clockText(min: Int): String {
+    val h = (min / 60) % 24
+    val m = min % 60
+    val h12 = if (h % 12 == 0) 12 else h % 12
+    return "%d:%02d %s".format(h12, m, if (h < 12) "AM" else "PM")
+}
+
+/** Short stage names for the growing tree on the Home screen. */
+val TREE_STAGES = listOf(
+    0L to "Seed", 1L to "Sprout", 3L to "Sapling", 7L to "Young tree",
+    14L to "Growing tree", 30L to "Blooming tree", 90L to "Ancient tree"
+)
+
+fun treeStage(days: Long): String = TREE_STAGES.last { days >= it.first }.second
+
+fun nextTreeStage(days: Long): Pair<Long, String>? = TREE_STAGES.firstOrNull { it.first > days }
 
 data class TimeParts(val d: Long, val h: Long, val m: Long, val s: Long)
 
@@ -83,6 +140,15 @@ fun timeParts(ms: Long): TimeParts {
 
 fun formatDate(ms: Long): String =
     SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(Date(ms))
+
+fun longDate(ms: Long): String =
+    SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(Date(ms))
+
+fun weekdayLetter(ms: Long): String {
+    val c = Calendar.getInstance()
+    c.timeInMillis = ms
+    return "SMTWTFS"[c.get(Calendar.DAY_OF_WEEK) - 1].toString()
+}
 
 fun dayKey(ms: Long): String =
     SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(ms))
