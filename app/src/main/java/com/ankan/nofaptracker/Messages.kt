@@ -6,6 +6,7 @@ import kotlin.random.Random
 /** Alarm slots (also used as PendingIntent request codes). */
 const val SLOT_TICK = 1
 const val SLOT_MILESTONE = 4
+const val SLOT_TASK = 5
 
 /** What a notification is about. */
 const val KIND_MORNING = 1
@@ -124,13 +125,13 @@ fun buildMessage(kind: Int, s: TrackerState, now: Long): Pair<String, String> {
     }
 }
 
-/** Picks what the reminder at position [index] of [count] should be about. */
-fun kindForTick(index: Int, count: Int, s: TrackerState, now: Long): Int {
-    if (count <= 1 || index == 0) return KIND_MORNING
-    if (index == count - 1) return KIND_EVENING
-    val ids = s.completions[dayKey(now)] ?: emptySet()
-    val hasPending = s.tasks.any { it.id !in ids }
-    return if (s.settings.taskNudges && hasPending && index % 2 == 1) KIND_TASKS else KIND_MOTIVATE
+/** Reminder for one task at the time the user chose for it. */
+fun buildTaskReminder(t: Task, s: TrackerState, now: Long): Pair<String, String> {
+    val who = s.settings.name.trim()
+    val first = if (who.isNotEmpty()) "$who, " else ""
+    val title = rnd(listOf("Task check", "Mission time", "Time is up"))
+    return title to "${first}it is ${clockText(t.remindMin)}. Did you complete \"${t.title}\"? " +
+        "Open the app and tick it off. +$XP_TASK XP."
 }
 
 fun minuteOfDay(ms: Long): Int {

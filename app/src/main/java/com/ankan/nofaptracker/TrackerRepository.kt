@@ -91,7 +91,12 @@ class TrackerRepository(context: Context) {
 
     private fun tasksJson(s: TrackerState): JSONArray {
         val a = JSONArray()
-        s.tasks.forEach { a.put(JSONObject().put("id", it.id).put("title", it.title).put("cat", it.category)) }
+        s.tasks.forEach {
+            a.put(
+                JSONObject().put("id", it.id).put("title", it.title).put("cat", it.category)
+                    .put("icon", it.icon).put("rem", it.remindMin)
+            )
+        }
         return a
     }
 
@@ -128,7 +133,7 @@ class TrackerRepository(context: Context) {
         val a = JSONArray(json ?: "[]")
         (0 until a.length()).map {
             val o = a.getJSONObject(it)
-            Task(o.getLong("id"), o.getString("title"), o.optString("cat", "Body"))
+            Task(o.getLong("id"), o.getString("title"), o.optString("cat", "Body"), o.optInt("icon", 0), o.optInt("rem", -1))
         }
     } catch (e: Exception) { emptyList() }
 
@@ -166,8 +171,8 @@ class TrackerRepository(context: Context) {
         .put("hWhy", c.homeWhy).put("hQuote", c.homeQuote).put("hGoals", c.homeGoals)
         .put("sound", c.sound).put("haptic", c.haptics).put("confetti", c.confetti)
         .put("anim", c.animations).put("notify", c.notify)
-        .put("freq", c.freqHours).put("sMin", c.startMin).put("eMin", c.endMin)
-        .put("nudge", c.taskNudges).put("hQuest", c.homeQuests)
+        .put("inten", c.intensity).put("sMin", c.startMin).put("eMin", c.endMin)
+        .put("nudge", c.taskNudges).put("hQuest", c.homeQuests).put("hTasks", c.homeTasks)
         .put("mileN", c.milestoneNotify).put("lockLeave", c.lockOnLeave).put("secure", c.secureScreen)
 
     private fun parseSettings(json: String?): AppSettings = try {
@@ -191,11 +196,12 @@ class TrackerRepository(context: Context) {
             confetti = o.optBoolean("confetti", d.confetti),
             animations = o.optBoolean("anim", d.animations),
             notify = o.optBoolean("notify", d.notify),
-            freqHours = o.optInt("freq", d.freqHours).coerceIn(1, 4),
+            intensity = o.optInt("inten", d.intensity).coerceIn(0, 2),
             startMin = o.optInt("sMin", d.startMin).coerceIn(0, 1439),
             endMin = o.optInt("eMin", d.endMin).coerceIn(0, 1439),
             taskNudges = o.optBoolean("nudge", d.taskNudges),
             homeQuests = o.optBoolean("hQuest", d.homeQuests),
+            homeTasks = o.optBoolean("hTasks", d.homeTasks),
             milestoneNotify = o.optBoolean("mileN", d.milestoneNotify),
             lockOnLeave = o.optBoolean("lockLeave", d.lockOnLeave),
             secureScreen = o.optBoolean("secure", d.secureScreen)

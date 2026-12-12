@@ -126,7 +126,7 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
         }
     }
     // Keep reminders in line with the settings and the streak.
-    LaunchedEffect(state.settings, state.startMs) { ReminderScheduler.scheduleAll(context, state) }
+    LaunchedEffect(state.settings, state.startMs, state.tasks) { ReminderScheduler.scheduleAll(context, state) }
 
     // Lock again when the user leaves the app, if they asked for it.
     val lifecycle = (view.context as? ComponentActivity)?.lifecycle
@@ -197,6 +197,17 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
     val doneToday = state.completions[today] ?: emptySet()
     val tasksDone = state.tasks.count { it.id in doneToday }
 
+    val toggleTask: (Long) -> Unit = { id ->
+        val wasDone = id in doneToday
+        rewardNote = "Task complete"
+        if (!wasDone) {
+            if (cfg.sound) Sfx.playComplete(context)
+            if (cfg.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            if (tasksDone + 1 == state.tasks.size) celebrate()
+        }
+        vm.toggleTask(id, today)
+    }
+
     val tabs = listOf(
         "Home" to Icons.Outlined.Home,
         "Tasks" to Icons.Outlined.TaskAlt,
@@ -256,6 +267,7 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
                 0 -> HomeScreen(
                     state = state, now = now, tasksDone = tasksDone, tasksTotal = state.tasks.size,
                     xp = xp, quests = quests,
+                    onTaskToggle = toggleTask,
                     onStart = vm::start,
                     onReset = vm::reset,
                     onQuickUrge = { rewardNote = "Urge beaten"; vm.urgeResisted() },
@@ -270,6 +282,7 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
                     state = state, now = now,
                     onToggle = { id -> rewardNote = "Task complete"; vm.toggleTask(id, today) },
                     onAdd = vm::addTask,
+                    onUpdate = vm::updateTask,
                     onDelete = vm::deleteTask,
                     onCelebrate = celebrate,
                     onCompleted = {

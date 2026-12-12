@@ -25,6 +25,27 @@ import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.Waves
 import androidx.compose.material.icons.outlined.WorkspacePremium
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.Brush
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.DirectionsRun
+import androidx.compose.material.icons.outlined.DirectionsWalk
+import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.Pets
+import androidx.compose.material.icons.outlined.Psychology
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.Savings
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.SelfImprovement
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material.icons.outlined.Work
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
@@ -76,3 +97,36 @@ val IconStrong: ImageVector get() = Icons.Outlined.FitnessCenter
 val IconLock: ImageVector get() = Icons.Outlined.Lock
 val IconBackspace: ImageVector get() = Icons.Outlined.Backspace
 val IconTrophy: ImageVector get() = Icons.Outlined.EmojiEvents
+
+class TaskIcon(val label: String, val group: String, val icon: ImageVector)
+
+/** 25 icons the player can attach to a task. The saved value is the index in this list. */
+val TASK_ICONS: List<TaskIcon> = listOf(
+    TaskIcon("Workout", "Body", Icons.Outlined.FitnessCenter),
+    TaskIcon("Run", "Body", Icons.Outlined.DirectionsRun),
+    TaskIcon("Water", "Body", Icons.Outlined.WaterDrop),
+    TaskIcon("Meditate", "Body", Icons.Outlined.SelfImprovement),
+    TaskIcon("Sleep", "Body", Icons.Outlined.Bedtime),
+    TaskIcon("Meal", "Body", Icons.Outlined.Restaurant),
+    TaskIcon("Read", "Mind", Icons.Outlined.MenuBook),
+    TaskIcon("Think", "Mind", Icons.Outlined.Psychology),
+    TaskIcon("Idea", "Mind", Icons.Outlined.Lightbulb),
+    TaskIcon("Listen", "Mind", Icons.Outlined.Headphones),
+    TaskIcon("Study", "Mind", Icons.Outlined.School),
+    TaskIcon("Work", "Focus", Icons.Outlined.Work),
+    TaskIcon("Code", "Focus", Icons.Outlined.Code),
+    TaskIcon("Timer", "Focus", Icons.Outlined.Timer),
+    TaskIcon("Create", "Focus", Icons.Outlined.Brush),
+    TaskIcon("Call", "Life", Icons.Outlined.Call),
+    TaskIcon("Clean", "Life", Icons.Outlined.CleaningServices),
+    TaskIcon("Morning", "Life", Icons.Outlined.WbSunny),
+    TaskIcon("Nature", "Life", Icons.Outlined.Eco),
+    TaskIcon("Music", "Life", Icons.Outlined.MusicNote),
+    TaskIcon("Language", "Life", Icons.Outlined.Language),
+    TaskIcon("Save money", "Life", Icons.Outlined.Savings),
+    TaskIcon("Self care", "Life", Icons.Outlined.FavoriteBorder),
+    TaskIcon("Pets", "Life", Icons.Outlined.Pets),
+    TaskIcon("Walk", "Body", Icons.Outlined.DirectionsWalk)
+)
+
+fun taskIcon(index: Int): ImageVector = TASK_ICONS.getOrElse(index) { TASK_ICONS[0] }.icon

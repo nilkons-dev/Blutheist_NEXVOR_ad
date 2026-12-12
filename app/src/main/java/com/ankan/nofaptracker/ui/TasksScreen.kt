@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,6 +61,7 @@ import com.ankan.nofaptracker.longDate
 import com.ankan.nofaptracker.weekdayLetter
 import com.ankan.nofaptracker.Task
 import com.ankan.nofaptracker.TrackerState
+import com.ankan.nofaptracker.clockText
 import com.ankan.nofaptracker.dayKey
 import com.ankan.nofaptracker.taskStreak
 import kotlinx.coroutines.delay
@@ -69,7 +71,8 @@ fun TasksScreen(
     state: TrackerState,
     now: Long,
     onToggle: (Long) -> Unit,
-    onAdd: (String, String) -> Unit,
+    onAdd: (String, String, Int, Int) -> Unit,
+    onUpdate: (Long, Int, Int) -> Unit,
     onDelete: (Long) -> Unit,
     onCelebrate: () -> Unit,
     onCompleted: () -> Unit,
@@ -85,6 +88,9 @@ fun TasksScreen(
     val bestStreak = state.tasks.maxOfOrNull { taskStreak(state, it.id, now) } ?: 0
     var text by remember { mutableStateOf("") }
     var cat by remember { mutableStateOf(CATEGORIES.first()) }
+    var newIcon by remember { mutableIntStateOf(0) }
+    var newRemind by remember { mutableIntStateOf(-1) }
+    var editing by remember { mutableStateOf<Task?>(null) }
 
     Column(
         modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
@@ -182,6 +188,7 @@ fun TasksScreen(
                     onToggle(t.id)
                 },
                 onDelete = { onDelete(t.id) },
+                onEdit = { editing = t },
                 modifier = Modifier.enter(i + 3)
             )
         }
@@ -208,13 +215,33 @@ fun TasksScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CATEGORIES.forEach { c -> SageChip(c, cat == c, { cat = c }) }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
+            Text("Icon", fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            IconPicker(newIcon) { newIcon = it }
+            Spacer(Modifier.height(14.dp))
+            ReminderPicker(newRemind) { newRemind = it }
+            Spacer(Modifier.height(14.dp))
             PButton(
                 "Add task",
-                { if (text.isNotBlank()) { onAdd(text, cat); text = "" } },
+                {
+                    if (text.isNotBlank()) {
+                        onAdd(text, cat, newIcon, newRemind)
+                        text = ""
+                        newRemind = -1
+                    }
+                },
                 Modifier.fillMaxWidth(), enabled = text.isNotBlank()
             )
         }
+    }
+
+    editing?.let { t ->
+        TaskEditDialog(
+            task = t,
+            onSave = { icon, minute -> onUpdate(t.id, icon, minute); editing = null },
+            onDismiss = { editing = null }
+        )
     }
 }
 
@@ -225,33 +252,20 @@ private fun TaskRow(
     streak: Int,
     onClick: () -> Unit,
     onDelete: () -> Unit,
+    onEdit: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
-    val fill by animateColorAsState(if (done) cs.primary else Color.Transparent, tween(250), label = "fill")
-    val edge by animateColorAsState(if (done) cs.primary else cs.onSurfaceVariant, tween(250), label = "edge")
-    var pop by remember { mutableFloatStateOf(1f) }
-    val scale by animateFloatAsState(pop, spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMedium), label = "pop")
-    LaunchedEffect(done) {
-        if (done) {
-            pop = 0.7f
-            delay(40)
-            pop = 1f
-        }
-    }
     val shape = RoundedCornerShape(16.dp)
     Row(
         modifier.fillMaxWidth().clip(shape).background(cs.surface)
             .border(1.dp, cs.surfaceVariant, shape)
-            .pressClick(onClick).padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+            .pressClick(onClick).padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Box(
-            Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.size(26.dp).clip(CircleShape)
-                .background(fill).border(2.dp, edge, CircleShape),
-            contentAlignment = Alignment.Center
-        ) { if (done) AppIcon(Icons.Filled.Check, size = 17.dp, tint = cs.onPrimary) }
+        TaskTick(done)
+        TaskIconBadge(task.icon, done)
         Column(Modifier.weight(1f)) {
             Text(
                 task.title,
@@ -264,7 +278,13 @@ private fun TaskRow(
                     "$streak day streak", fontSize = 11.sp, fontWeight = FontWeight.Bold,
                     color = if (streak > 0) cs.primary else cs.onSurfaceVariant
                 )
+                if (task.remindMin >= 0) {
+                    Text(clockText(task.remindMin), fontSize = 11.sp, color = cs.onSurfaceVariant)
+                }
             }
+        }
+        IconButton(onClick = onEdit) {
+            Icon(Icons.Filled.Edit, contentDescription = "Edit task", tint = cs.onSurfaceVariant)
         }
         IconButton(onClick = onDelete) {
             Icon(Icons.Filled.Delete, contentDescription = "Delete task", tint = cs.onSurfaceVariant)

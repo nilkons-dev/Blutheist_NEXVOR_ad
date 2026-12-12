@@ -6,7 +6,7 @@ import java.util.Date
 import java.util.Locale
 
 const val DAY_MS = 86_400_000L
-const val APP_VERSION = "1.4.1"
+const val APP_VERSION = "1.5.0"
 val MILESTONES = listOf(1, 3, 7, 14, 30, 60, 90, 180, 365)
 val GOALS = listOf(7, 14, 30, 60, 90, 180, 365)
 val RANKS = listOf(
@@ -33,9 +33,9 @@ val SUGGESTIONS = listOf(
     "Plan tomorrow before sleeping" to "Focus", "Stretch for 10 minutes" to "Body"
 )
 val DEFAULT_TASKS = listOf(
-    Task(1, "Drink 2L of water", "Body"),
-    Task(2, "Exercise for 20 minutes", "Body"),
-    Task(3, "Read 10 pages", "Mind")
+    Task(1, "Drink 2L of water", "Body", 2),
+    Task(2, "Exercise for 20 minutes", "Body", 0),
+    Task(3, "Read 10 pages", "Mind", 6)
 )
 
 private val QUOTES = listOf(
@@ -50,7 +50,14 @@ private val QUOTES = listOf(
 
 data class Mood(val value: Int, val label: String)
 data class Relapse(val startMs: Long, val endMs: Long, val reason: String)
-data class Task(val id: Long, val title: String, val category: String = "Body")
+/** [icon] is an index into the task icon list, [remindMin] is minutes after midnight or -1 for no reminder. */
+data class Task(
+    val id: Long,
+    val title: String,
+    val category: String = "Body",
+    val icon: Int = 0,
+    val remindMin: Int = -1
+)
 data class JournalEntry(
     val ms: Long,
     val mood: Int,
@@ -101,17 +108,22 @@ data class AppSettings(
     val confetti: Boolean = true,
     val animations: Boolean = true,
     val notify: Boolean = true,
-    /** Hours between motivation reminders (1 to 4) inside the active window. */
-    val freqHours: Int = 2,
+    /** 0 = calm, 1 = normal, 2 = intense. Reminders arrive at random gaps inside the active window. */
+    val intensity: Int = 2,
     val startMin: Int = 8 * 60,
     val endMin: Int = 22 * 60,
     /** Also remind about tasks that are still pending today. */
     val taskNudges: Boolean = true,
     val homeQuests: Boolean = true,
+    val homeTasks: Boolean = true,
     val milestoneNotify: Boolean = true,
     val lockOnLeave: Boolean = false,
     val secureScreen: Boolean = false
 )
+
+/** Minimum and maximum minutes between two random reminders for each intensity level. */
+val INTENSITY_GAPS = listOf(30 to 90, 10 to 40, 5 to 20)
+val INTENSITY_NAMES = listOf("Calm", "Normal", "Intense")
 
 fun textScaleValue(i: Int): Float = when (i) { 0 -> 0.9f; 2 -> 1.15f; else -> 1f }
 

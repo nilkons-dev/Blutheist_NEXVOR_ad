@@ -43,8 +43,12 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    fun addTask(title: String, category: String) = change {
-        it.copy(tasks = it.tasks + Task(System.currentTimeMillis(), title.trim(), category))
+    fun addTask(title: String, category: String, icon: Int, remindMin: Int) = change {
+        it.copy(tasks = it.tasks + Task(System.currentTimeMillis(), title.trim(), category, icon, remindMin))
+    }
+
+    fun updateTask(id: Long, icon: Int, remindMin: Int) = change { s ->
+        s.copy(tasks = s.tasks.map { if (it.id == id) it.copy(icon = icon, remindMin = remindMin) else it })
     }
 
     fun deleteTask(id: Long) = change { s -> s.copy(tasks = s.tasks.filter { it.id != id }) }

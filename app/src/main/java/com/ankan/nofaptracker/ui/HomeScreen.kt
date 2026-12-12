@@ -52,11 +52,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ankan.nofaptracker.DAY_MS
 import com.ankan.nofaptracker.Quest
+import com.ankan.nofaptracker.XP_TASK
 import com.ankan.nofaptracker.XP_URGE
+import com.ankan.nofaptracker.clockText
 import com.ankan.nofaptracker.XpInfo
 import com.ankan.nofaptracker.GOALS
 import com.ankan.nofaptracker.MILESTONES
@@ -84,6 +87,7 @@ fun HomeScreen(
     tasksTotal: Int,
     xp: XpInfo,
     quests: List<Quest>,
+    onTaskToggle: (Long) -> Unit,
     onStart: () -> Unit,
     onReset: (String) -> Unit,
     onQuickUrge: () -> Unit,
@@ -194,6 +198,44 @@ fun HomeScreen(
 
         LevelCard(xp, Modifier.enter(2))
         if (cfg.homeQuests) QuestsCard(quests, Modifier.enter(2))
+
+        if (cfg.homeTasks) {
+            val doneIds = state.completions[dayKey(now)] ?: emptySet()
+            AppCard(Modifier.enter(3)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Caps("Today's tasks")
+                    Caps("$tasksDone / $tasksTotal done", color = cs.primary)
+                }
+                Spacer(Modifier.height(6.dp))
+                if (state.tasks.isEmpty()) {
+                    Text("No tasks yet. Add some in the Tasks tab.", color = cs.onSurfaceVariant, fontSize = 13.sp)
+                }
+                state.tasks.forEach { t ->
+                    val isDone = t.id in doneIds
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                            .pressClick { onTaskToggle(t.id) }.padding(vertical = 7.dp, horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        TaskTick(isDone)
+                        TaskIconBadge(t.icon, isDone)
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                t.title, maxLines = 1,
+                                color = if (isDone) cs.onSurfaceVariant else cs.onSurface,
+                                textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
+                            )
+                            if (t.remindMin >= 0) Text(clockText(t.remindMin), fontSize = 11.sp, color = cs.onSurfaceVariant)
+                        }
+                        Text(
+                            "+$XP_TASK XP", fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                            color = if (isDone) cs.primary else cs.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
 
         // Week
         if (cfg.homeWeek) AppCard(Modifier.enter(2)) {
