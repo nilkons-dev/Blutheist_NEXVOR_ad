@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import com.ankan.nofaptracker.DAY_MS
 import com.ankan.nofaptracker.HELPS
 import com.ankan.nofaptracker.MILESTONES
+import com.ankan.nofaptracker.wordingFor
 import com.ankan.nofaptracker.TRIGGERS
 import com.ankan.nofaptracker.TrackerState
 import com.ankan.nofaptracker.badges
@@ -108,7 +109,7 @@ private fun TileRow(a: Pair<String, String>, b: Pair<String, String>, c: Pair<St
 private val ROAD = listOf(
     1 to ("Fresh start" to "Day one is the hardest. You did it."),
     3 to ("Energy picks up" to "Many people report steadier energy and sleep."),
-    7 to ("Clearer focus" to "Urges get easier to spot and handle."),
+    7 to ("Clearer focus" to "Temptations get easier to spot and handle."),
     14 to ("Mood evens out" to "More confidence and calmer days."),
     30 to ("Habits feel natural" to "New routines stick without force."),
     90 to ("New baseline" to "The old habit loses its grip.")
@@ -163,7 +164,7 @@ private fun Overview(state: TrackerState, now: Long, current: Long) {
         Caps("Weekly report")
         Spacer(Modifier.height(10.dp))
         ReportRow("Task completion", "$tasksNow%", tasksNow - tasksPrev, "%")
-        ReportRow("Urges beaten", "$urgesNow", urgesNow - urgesPrev, "")
+        ReportRow(wordingFor(state.challengeMode).winTitle, "$urgesNow", urgesNow - urgesPrev, "")
         ReportRow("Journal entries", "$notesNow", notesNow - notesPrev, "")
         Spacer(Modifier.height(6.dp))
         Text("Compared with the 7 days before.", fontSize = 12.sp, color = cs.onSurfaceVariant)
@@ -314,7 +315,7 @@ private fun CalendarTab(state: TrackerState, now: Long, current: Long) {
         }
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Legend(cs.primary, "Clean"); Legend(cs.error, "Reset"); Legend(cs.surfaceVariant, "No data")
+            Legend(cs.primary, "Good day"); Legend(cs.error, "Reset"); Legend(cs.surfaceVariant, "No data")
         }
     }
 
@@ -323,7 +324,7 @@ private fun CalendarTab(state: TrackerState, now: Long, current: Long) {
     val pct = if (clean + bad == 0) 0 else clean * 100 / (clean + bad)
     val total = state.history.sumOf { (it.endMs - it.startMs) / DAY_MS } + days
     val avg = total / (state.history.size + 1)
-    TileRow("$pct%" to "Clean days", "$avg" to "Avg streak", "$total" to "Total days")
+    TileRow("$pct%" to "Good days", "$avg" to "Avg streak", "$total" to "Total days")
     if (dataKey == null) {
         Text("Start your journey to fill the calendar.", color = cs.onSurfaceVariant, fontSize = 13.sp)
     }
@@ -374,10 +375,10 @@ private fun Insights(state: TrackerState) {
     val log = state.urgeLog
     if (log.isEmpty()) {
         AppCard {
-            Text("No urges logged yet", fontWeight = FontWeight.Bold)
+            Text("Nothing logged yet", fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
             Text(
-                "Tap \"I resisted an urge\" on Home and add details. Insights will show when your urges hit, what triggers them and what helps.",
+                "Tap the win button on Home and add details. Insights will show when your urges hit, what triggers them and what helps.",
                 color = cs.onSurfaceVariant, lineHeight = 21.sp
             )
         }
@@ -392,13 +393,13 @@ private fun Insights(state: TrackerState) {
         Caps("Your pattern", color = cs.primary)
         Spacer(Modifier.height(6.dp))
         Text(
-            "Most urges hit between ${hourLabel(peak * 3)} and ${hourLabel(peak * 3 + 3)}. " +
+            "Most struggles hit between ${hourLabel(peak * 3)} and ${hourLabel(peak * 3 + 3)}. " +
                 "Try keeping your phone away from you after ${hourLabel(peak * 3 - 1)}.",
             fontWeight = FontWeight.SemiBold, lineHeight = 22.sp
         )
     }
     AppCard {
-        Text("Urges by time of day", fontWeight = FontWeight.Bold)
+        Text("Struggles by time of day", fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             blocks.forEachIndexed { i, v ->

@@ -52,22 +52,34 @@ object ReminderScheduler {
         return clampToWindow(c, from + gap * 60_000L)
     }
 
-    /** The next time any task with a reminder is due, or null when there is none. */
-    private fun nextTaskTime(s: TrackerState): Long? {
-        val now = System.currentTimeMillis()
-        var best: Long? = null
+    /** Minutes before the due time when an alert is sent. */
+    val PRE_OFFSETS = listOf(15, 5, 1)
+
+    class TaskEvent(val time: Long, val task: Task, val minutesBefore: Int) {
+        /** 0 means the due time itself. */
+        val isDue: Boolean get() = minutesBefore == 0
+    }
+
+    /** Every alert and due check around today for all tasks that have a time, plus saved Wait snoozes. */
+    fun taskEvents(s: TrackerState, context: Context): List<TaskEvent> {
+        val p = prefs(context)
+        val out = ArrayList<TaskEvent>()
         for (t in s.tasks) {
             if (t.remindMin < 0) continue
-            for (day in 0..1) {
-                val at = atMinute(day, t.remindMin).timeInMillis
-                if (at > now + 1000L) {
-                    if (best == null || at < best) best = at
-                    break
-                }
+            for (day in -1..1) {
+                val due = atMinute(day, t.remindMin).timeInMillis
+                for (off in PRE_OFFSETS) out.add(TaskEvent(due - off * 60_000L, t, off))
+                out.add(TaskEvent(due, t, 0))
             }
+            val snooze = p.getLong("snooze_${t.id}", 0L)
+            if (snooze > 0L) out.add(TaskEvent(snooze, t, 0))
         }
-        return best
+        return out
     }
+
+    /** Events that should be shown right now (the alarm fired at about this time). */
+    fun dueEvents(s: TrackerState, context: Context, now: Long): List<TaskEvent> =
+        taskEvents(s, context).filter { it.time in (now - 90_000L)..(now + 5_000L) }
 
     fun canUseExact(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < 31) return true
@@ -99,8 +111,8 @@ object ReminderScheduler {
             }
             setAlarm(SLOT_TICK, c.notify, next)
 
-            // Per task reminders.
-            val taskAt = nextTaskTime(s)
+            // Task alerts and due checks.
+            val taskAt = taskEvents(s, context).map { it.time }.filter { it > now + 1000L }.minOrNull()
             setAlarm(SLOT_TASK, c.notify && taskAt != null, taskAt ?: 0L)
 
             // Milestones.
@@ -108,6 +120,8 @@ object ReminderScheduler {
             val upcoming = if (start != null) {
                 MILESTONES.map { start + it * DAY_MS }.firstOrNull { it > now + 1000L }
             } else null
+            AlarmController.scheduleAll(context, s)
+
             setAlarm(SLOT_MILESTONE, c.notify && c.milestoneNotify && upcoming != null, upcoming ?: 0L)
         } catch (e: Exception) {
             // Scheduling problems must never crash the app.
@@ -132,13 +146,22 @@ class ReminderReceiver : BroadcastReceiver() {
                 }
                 SLOT_TASK -> {
                     val done = s.completions[today] ?: emptySet()
-                    for (t in s.tasks) {
-                        val late = nowMin - t.remindMin
-                        if (t.remindMin >= 0 && late in 0..5 && t.id !in done) {
-                            val (title, body) = buildTaskReminder(t, s, now)
-                            Notifier.show(context, 2000 + (t.id % 1000).toInt(), title, body)
+                    for (e in ReminderScheduler.dueEvents(s, context, now)) {
+                        val t = e.task
+                        if (t.id in done || p.getString("skip_${t.id}", "") == today) continue
+                        if (e.isDue) {
+                            TaskActions.showDueCheck(context, t, s)
+                        } else {
+                            val (title, body) = buildPreAlert(t, e.minutesBefore, s)
+                            Notifier.show(context, 3000 + (t.id % 1000).toInt(), title, body, CH_ALERT)
                         }
                     }
+                    // Forget Wait snoozes that have now been shown.
+                    val ed = p.edit()
+                    for (t in s.tasks) {
+                        if (p.getLong("snooze_${t.id}", 0L) in 1L..(now + 5_000L)) ed.remove("snooze_${t.id}")
+                    }
+                    ed.apply()
                 }
                 else -> {
                     val end = maxOf(c.endMin, c.startMin)
@@ -167,6 +190,8 @@ class ReminderReceiver : BroadcastReceiver() {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        ReminderScheduler.scheduleAll(context, TrackerRepository(context).load())
+        val s = TrackerRepository(context).load()
+        ReminderScheduler.scheduleAll(context, s)
+        if (s.settings.keepAlive) KeepAliveService.start(context)
     }
 }

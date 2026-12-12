@@ -7,6 +7,12 @@ import org.json.JSONObject
 class TrackerRepository(context: Context) {
     private val prefs = context.getSharedPreferences("tracker", Context.MODE_PRIVATE)
 
+    fun registerListener(l: android.content.SharedPreferences.OnSharedPreferenceChangeListener) =
+        prefs.registerOnSharedPreferenceChangeListener(l)
+
+    fun unregisterListener(l: android.content.SharedPreferences.OnSharedPreferenceChangeListener) =
+        prefs.unregisterOnSharedPreferenceChangeListener(l)
+
     fun load(): TrackerState {
         val history = (prefs.getString("history", "") ?: "")
             .lines()
@@ -36,6 +42,8 @@ class TrackerRepository(context: Context) {
             checkinDay = prefs.getString("checkinDay", "") ?: "",
             checkinMood = prefs.getInt("checkinMood", 0),
             panicUsed = prefs.getBoolean("panicUsed", false),
+            challengeName = prefs.getString("chName", "No Fap") ?: "No Fap",
+            challengeMode = prefs.getInt("chMode", 0),
             settings = parseSettings(prefs.getString("settings", "{}"))
         )
     }
@@ -62,6 +70,8 @@ class TrackerRepository(context: Context) {
             .putString("checkinDay", s.checkinDay)
             .putInt("checkinMood", s.checkinMood)
             .putBoolean("panicUsed", s.panicUsed)
+            .putString("chName", s.challengeName)
+            .putInt("chMode", s.challengeMode)
             .apply()
     }
 
@@ -70,7 +80,8 @@ class TrackerRepository(context: Context) {
     /** Plain-text JSON backup the user can share. The PIN is never included. */
     fun export(s: TrackerState): String {
         val o = JSONObject()
-        o.put("app", "NoFap Tracker")
+        o.put("app", "Challenge Tracker")
+        o.put("challenge", s.challengeName)
         o.put("version", APP_VERSION)
         o.put("start", s.startMs ?: JSONObject.NULL)
         o.put("goalDays", s.goalDays)
@@ -95,6 +106,7 @@ class TrackerRepository(context: Context) {
             a.put(
                 JSONObject().put("id", it.id).put("title", it.title).put("cat", it.category)
                     .put("icon", it.icon).put("rem", it.remindMin)
+                    .put("alm", it.alarmMin).put("tone", it.alarmTone)
             )
         }
         return a
@@ -133,7 +145,8 @@ class TrackerRepository(context: Context) {
         val a = JSONArray(json ?: "[]")
         (0 until a.length()).map {
             val o = a.getJSONObject(it)
-            Task(o.getLong("id"), o.getString("title"), o.optString("cat", "Body"), o.optInt("icon", 0), o.optInt("rem", -1))
+            Task(o.getLong("id"), o.getString("title"), o.optString("cat", "Body"), o.optInt("icon", 0), o.optInt("rem", -1),
+                o.optInt("alm", -1), o.optInt("tone", 0))
         }
     } catch (e: Exception) { emptyList() }
 
@@ -172,7 +185,7 @@ class TrackerRepository(context: Context) {
         .put("sound", c.sound).put("haptic", c.haptics).put("confetti", c.confetti)
         .put("anim", c.animations).put("notify", c.notify)
         .put("inten", c.intensity).put("sMin", c.startMin).put("eMin", c.endMin)
-        .put("nudge", c.taskNudges).put("hQuest", c.homeQuests).put("hTasks", c.homeTasks)
+        .put("nudge", c.taskNudges).put("hQuest", c.homeQuests).put("hTasks", c.homeTasks).put("alarms", c.alarms).put("keep", c.keepAlive)
         .put("mileN", c.milestoneNotify).put("lockLeave", c.lockOnLeave).put("secure", c.secureScreen)
 
     private fun parseSettings(json: String?): AppSettings = try {
@@ -202,6 +215,8 @@ class TrackerRepository(context: Context) {
             taskNudges = o.optBoolean("nudge", d.taskNudges),
             homeQuests = o.optBoolean("hQuest", d.homeQuests),
             homeTasks = o.optBoolean("hTasks", d.homeTasks),
+            alarms = o.optBoolean("alarms", d.alarms),
+            keepAlive = o.optBoolean("keep", d.keepAlive),
             milestoneNotify = o.optBoolean("mileN", d.milestoneNotify),
             lockOnLeave = o.optBoolean("lockLeave", d.lockOnLeave),
             secureScreen = o.optBoolean("secure", d.secureScreen)

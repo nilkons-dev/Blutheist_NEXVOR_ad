@@ -70,6 +70,7 @@ import com.ankan.nofaptracker.dayKey
 import com.ankan.nofaptracker.greeting
 import com.ankan.nofaptracker.formatDate
 import com.ankan.nofaptracker.nextRank
+import com.ankan.nofaptracker.wordingFor
 import com.ankan.nofaptracker.nextTreeStage
 import com.ankan.nofaptracker.treeStage
 import com.ankan.nofaptracker.rankFor
@@ -100,6 +101,7 @@ fun HomeScreen(
 ) {
     val cs = MaterialTheme.colorScheme
     val cfg = state.settings
+    val w = wordingFor(state.challengeMode)
     var showReset by remember { mutableStateOf(false) }
     var showUrge by remember { mutableStateOf(false) }
     var panicTab by remember { mutableStateOf<Int?>(null) }
@@ -155,7 +157,7 @@ fun HomeScreen(
             Column(Modifier.enter(1)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Clean for", color = cs.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                        Text(w.heading, color = cs.onSurfaceVariant, fontWeight = FontWeight.Bold)
                         val big = when {
                             days < 10 -> 96.sp
                             days < 100 -> 84.sp
@@ -189,7 +191,7 @@ fun HomeScreen(
                 )
                 val nt = nextTreeStage(days)
                 Text(
-                    "Since ${formatDate(start)}" +
+                    "${state.challengeName} · Since ${formatDate(start)}" +
                         (if (nt != null && cfg.showTree) " · ${nt.second} in ${nt.first - days} ${if (nt.first - days == 1L) "day" else "days"}" else ""),
                     color = cs.onSurfaceVariant, fontSize = 12.5.sp
                 )
@@ -241,7 +243,7 @@ fun HomeScreen(
         if (cfg.homeWeek) AppCard(Modifier.enter(2)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Caps("This week")
-                Caps("${minOf(7L, days + 1)}/7 clean", color = cs.primary)
+                Caps("${minOf(7L, days + 1)}/7 ${w.dayWord}", color = cs.primary)
             }
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -256,7 +258,7 @@ fun HomeScreen(
 
         // Stats
         if (cfg.homeStats) Row(Modifier.fillMaxWidth().enter(3), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatTile("${rememberCount(state.urges)}", "Urges beaten", Modifier.weight(1f))
+            StatTile("${rememberCount(state.urges)}", w.winTitle, Modifier.weight(1f))
             StatTile("$tasksDone/$tasksTotal", "Tasks today", Modifier.weight(1f))
             StatTile("${rememberCount(best.toInt())}", "Best streak", Modifier.weight(1f))
         }
@@ -314,15 +316,15 @@ fun HomeScreen(
         }
 
         // Actions
-        Box(Modifier.enter(6)) { PButton("I resisted an urge  +$XP_URGE XP", { showUrge = true }, Modifier.fillMaxWidth().pulse()) }
+        Box(Modifier.enter(6)) { PButton("${w.winButton}  +$XP_URGE XP", { showUrge = true }, Modifier.fillMaxWidth().pulse()) }
         Row(Modifier.fillMaxWidth().enter(7), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PButton("Urge Help (SOS)", { panicTab = 0 }, Modifier.weight(1f), BtnKind.Secondary)
+            PButton(w.sos, { panicTab = 0 }, Modifier.weight(1f), BtnKind.Secondary)
             if (start != null) PButton("Reset", { showReset = true }, Modifier.weight(1f), BtnKind.Danger)
         }
 
         // Toolkit
         if (cfg.homeToolkit) Column(Modifier.enter(8), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Caps("Urge toolkit")
+            Caps("${w.sos.substringBefore(" (")} toolkit")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf(IconBreathe to "Breathe", IconGround to "Ground", IconMove to "Move", IconWhy to "My why")
                     .forEachIndexed { i, (toolIcon, label) ->
@@ -365,7 +367,8 @@ fun HomeScreen(
         UrgeSheet(
             onDismiss = { showUrge = false },
             onSave = { i, tr, h -> showUrge = false; onLogUrge(i, tr, h); onCelebrate() },
-            onQuick = { showUrge = false; onQuickUrge(); onCelebrate() }
+            onQuick = { showUrge = false; onQuickUrge(); onCelebrate() },
+            title = w.sheetTitle
         )
     }
     panicTab?.let { tab ->

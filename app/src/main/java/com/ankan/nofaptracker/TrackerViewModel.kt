@@ -11,6 +11,18 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(repo.load())
     val state: StateFlow<TrackerState> = _state.asStateFlow()
 
+    // Notification buttons change the saved data while the app may be open, so reload when that happens.
+    private val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> reload() }
+
+    init { repo.registerListener(listener) }
+
+    override fun onCleared() { repo.unregisterListener(listener) }
+
+    fun reload() {
+        val fresh = repo.load()
+        if (fresh != _state.value) _state.value = fresh
+    }
+
     private fun change(transform: (TrackerState) -> TrackerState) {
         _state.value = transform(_state.value)
         repo.save(_state.value)
@@ -43,12 +55,14 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    fun addTask(title: String, category: String, icon: Int, remindMin: Int) = change {
-        it.copy(tasks = it.tasks + Task(System.currentTimeMillis(), title.trim(), category, icon, remindMin))
+    fun addTask(title: String, category: String, icon: Int, remindMin: Int, alarmMin: Int, alarmTone: Int) = change {
+        it.copy(tasks = it.tasks + Task(System.currentTimeMillis(), title.trim(), category, icon, remindMin, alarmMin, alarmTone))
     }
 
-    fun updateTask(id: Long, icon: Int, remindMin: Int) = change { s ->
-        s.copy(tasks = s.tasks.map { if (it.id == id) it.copy(icon = icon, remindMin = remindMin) else it })
+    fun updateTask(id: Long, icon: Int, remindMin: Int, alarmMin: Int, alarmTone: Int) = change { s ->
+        s.copy(tasks = s.tasks.map {
+            if (it.id == id) it.copy(icon = icon, remindMin = remindMin, alarmMin = alarmMin, alarmTone = alarmTone) else it
+        })
     }
 
     fun deleteTask(id: Long) = change { s -> s.copy(tasks = s.tasks.filter { it.id != id }) }
@@ -79,6 +93,10 @@ class TrackerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setTheme(mode: Int) = change { it.copy(themeMode = mode, accent = 0) }
     fun setAccent(index: Int) = change { it.copy(accent = index) }
+    fun setChallenge(name: String, mode: Int) = change {
+        it.copy(challengeName = name.trim().ifEmpty { "My Challenge" }.take(24), challengeMode = if (mode == 1) 1 else 0)
+    }
+
     fun updateSettings(f: (AppSettings) -> AppSettings) = change { it.copy(settings = f(it.settings)) }
     fun setPin(pin: String) = change { it.copy(pin = pin) }
 

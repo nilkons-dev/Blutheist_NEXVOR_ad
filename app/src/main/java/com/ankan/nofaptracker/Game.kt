@@ -63,7 +63,7 @@ fun dailyQuests(s: TrackerState, now: Long): List<Quest> {
     val doneToday = (s.completions[today] ?: emptySet()).count { it in ids }
     val wrote = s.journal.any { dayKey(it.ms) == today && "Check-in" !in it.tags }
     return listOf(
-        Quest("Stay clean today", XP_CLEAN_DAY, s.startMs != null, if (s.startMs != null) "Active" else "Start your streak"),
+        Quest(wordingFor(s.challengeMode).quest, XP_CLEAN_DAY, s.startMs != null, if (s.startMs != null) "Active" else "Start your streak"),
         Quest("Finish every task", XP_PERFECT_DAY, ids.isNotEmpty() && doneToday == ids.size, "$doneToday / ${ids.size}"),
         Quest("Daily check-in", XP_JOURNAL, s.checkinDay == today && s.checkinMood > 0, if (s.checkinDay == today) "Done" else "Log your mood"),
         Quest("Write a journal entry", XP_JOURNAL, wrote, if (wrote) "Done" else "Reflect for a minute")

@@ -71,8 +71,8 @@ fun TasksScreen(
     state: TrackerState,
     now: Long,
     onToggle: (Long) -> Unit,
-    onAdd: (String, String, Int, Int) -> Unit,
-    onUpdate: (Long, Int, Int) -> Unit,
+    onAdd: (String, String, Int, Int, Int, Int) -> Unit,
+    onUpdate: (Long, Int, Int, Int, Int) -> Unit,
     onDelete: (Long) -> Unit,
     onCelebrate: () -> Unit,
     onCompleted: () -> Unit,
@@ -90,6 +90,8 @@ fun TasksScreen(
     var cat by remember { mutableStateOf(CATEGORIES.first()) }
     var newIcon by remember { mutableIntStateOf(0) }
     var newRemind by remember { mutableIntStateOf(-1) }
+    var newAlarm by remember { mutableIntStateOf(-1) }
+    var newTone by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<Task?>(null) }
 
     Column(
@@ -221,14 +223,21 @@ fun TasksScreen(
             IconPicker(newIcon) { newIcon = it }
             Spacer(Modifier.height(14.dp))
             ReminderPicker(newRemind) { newRemind = it }
+            Text(
+                "Alerts come 15, 5 and 1 minute before, then Done, Not done and Wait buttons at this time.",
+                fontSize = 12.sp, color = cs.onSurfaceVariant
+            )
+            Spacer(Modifier.height(12.dp))
+            AlarmPicker(newAlarm, newTone) { a, t -> newAlarm = a; newTone = t }
             Spacer(Modifier.height(14.dp))
             PButton(
                 "Add task",
                 {
                     if (text.isNotBlank()) {
-                        onAdd(text, cat, newIcon, newRemind)
+                        onAdd(text, cat, newIcon, newRemind, newAlarm, newTone)
                         text = ""
                         newRemind = -1
+                        newAlarm = -1
                     }
                 },
                 Modifier.fillMaxWidth(), enabled = text.isNotBlank()
@@ -239,7 +248,7 @@ fun TasksScreen(
     editing?.let { t ->
         TaskEditDialog(
             task = t,
-            onSave = { icon, minute -> onUpdate(t.id, icon, minute); editing = null },
+            onSave = { icon, minute, alarm, tone -> onUpdate(t.id, icon, minute, alarm, tone); editing = null },
             onDismiss = { editing = null }
         )
     }
@@ -280,6 +289,9 @@ private fun TaskRow(
                 )
                 if (task.remindMin >= 0) {
                     Text(clockText(task.remindMin), fontSize = 11.sp, color = cs.onSurfaceVariant)
+                }
+                if (task.alarmMin >= 0) {
+                    Text("Alarm " + clockText(task.alarmMin), fontSize = 11.sp, color = cs.onSurfaceVariant)
                 }
             }
         }

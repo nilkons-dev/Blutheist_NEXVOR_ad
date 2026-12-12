@@ -7,6 +7,7 @@ import kotlin.random.Random
 const val SLOT_TICK = 1
 const val SLOT_MILESTONE = 4
 const val SLOT_TASK = 5
+const val SLOT_ALARM = 6
 
 /** What a notification is about. */
 const val KIND_MORNING = 1
@@ -51,6 +52,31 @@ private val STRONG = listOf(
     "Respect yourself enough to keep every promise you made."
 )
 
+private val BUILD_STRONG = listOf(
+    "Small steps every day beat big plans you never start.",
+    "Motion creates motivation. Start before you feel ready.",
+    "You do not need more time. You need to begin now.",
+    "Skill is built in the boring repetitions nobody claps for.",
+    "Your future self is built by the work you do today.",
+    "Excuses feel reasonable. Results feel better.",
+    "Consistency beats intensity. Show up again today.",
+    "Every rep, every page, every hour adds up. Keep stacking.",
+    "Discipline is a promise you keep when nobody is watching.",
+    "Do it tired. Do it bored. Do it anyway.",
+    "Progress is quiet. Keep going until it is loud.",
+    "The only bad session is the one you skipped.",
+    "You are one habit away from a different life.",
+    "Hard now, easy later. Easy now, hard later. Choose.",
+    "Be proud of showing up, then show up again.",
+    "Winners repeat what others do once.",
+    "Ten focused minutes beat an hour of waiting for motivation.",
+    "Today's effort is tomorrow's strength.",
+    "A streak is built one honest day at a time.",
+    "Stop negotiating with yourself. Start the task."
+)
+
+private fun quotes(s: TrackerState): List<String> = if (s.challengeMode == 1) BUILD_STRONG else STRONG
+
 private val MORNING = listOf(
     "A new day, a new chance to level up. Take it.",
     "Rise. Drink water. Move your body. Protect the streak.",
@@ -91,7 +117,7 @@ fun buildMessage(kind: Int, s: TrackerState, now: Long): Pair<String, String> {
     if (days < 0) {
         return "Start your journey" to "Open the app and begin your streak today. Day one is the hardest and the most important."
     }
-    val streakLine = "Streak: $days ${if (days == 1) "day" else "days"} · $tag"
+    val streakLine = "${s.challengeName}: $days ${if (days == 1) "day" else "days"} · $tag"
     return when (kind) {
         KIND_MORNING -> {
             val line = c.affirmation.trim().ifEmpty { rnd(MORNING) }
@@ -116,22 +142,38 @@ fun buildMessage(kind: Int, s: TrackerState, now: Long): Pair<String, String> {
             else if (total > 0) "\nAll tasks done today. Well earned." else ""
             (if (who.isNotEmpty()) "Night watch, $who" else "Night watch") to "${rnd(EVENING)}\n$streakLine$note"
         }
-        KIND_TEST -> "Test notification" to "${first}notifications are working.\n${rnd(STRONG)}"
+        KIND_TEST -> "Test notification" to "${first}notifications are working.\n${rnd(quotes(s))}"
         else -> {
             val extra = if (s.why.isNotBlank() && Random(System.nanoTime()).nextInt(3) == 0)
                 "\nYour why: ${s.why.trim()}" else ""
-            (if (who.isNotEmpty()) "Stay strong, $who" else "Stay strong") to "${rnd(STRONG)}\n$streakLine$extra"
+            (if (who.isNotEmpty()) "Stay strong, $who" else "Stay strong") to "${rnd(quotes(s))}\n$streakLine$extra"
         }
     }
 }
 
-/** Reminder for one task at the time the user chose for it. */
-fun buildTaskReminder(t: Task, s: TrackerState, now: Long): Pair<String, String> {
+/** Alert a few minutes before a task is due. */
+fun buildPreAlert(t: Task, minutesBefore: Int, s: TrackerState): Pair<String, String> {
     val who = s.settings.name.trim()
     val first = if (who.isNotEmpty()) "$who, " else ""
-    val title = rnd(listOf("Task check", "Mission time", "Time is up"))
-    return title to "${first}it is ${clockText(t.remindMin)}. Did you complete \"${t.title}\"? " +
-        "Open the app and tick it off. +$XP_TASK XP."
+    val whenText = if (minutesBefore == 1) "in 1 minute" else "in $minutesBefore minutes"
+    val title = when (minutesBefore) {
+        1 -> "Starting now: ${t.title}"
+        else -> "Get ready: ${t.title}"
+    }
+    val push = when (minutesBefore) {
+        15 -> "Finish what you are doing and prepare."
+        5 -> "Get everything ready. No excuses."
+        else -> "Time to start. Do it now."
+    }
+    return title to "${first}this task is due $whenText (${clockText(t.remindMin)}). $push"
+}
+
+/** The "Did you finish it?" check at the time the task is due. */
+fun buildDueCheck(t: Task, s: TrackerState): Pair<String, String> {
+    val who = s.settings.name.trim()
+    val first = if (who.isNotEmpty()) "$who, " else ""
+    return "Time is up: ${t.title}" to "${first}it is ${clockText(t.remindMin)}. Did you complete \"${t.title}\"? " +
+        "Tap Done, Not done or Wait. Done gives +$XP_TASK XP."
 }
 
 fun minuteOfDay(ms: Long): Int {

@@ -62,7 +62,7 @@ fun LockScreen(pin: String, onUnlock: () -> Unit) {
             Spacer(Modifier.height(10.dp))
             Text("Enter your PIN", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
             Text(
-                if (wrong) "Wrong PIN, try again" else "NoFap Tracker is locked",
+                if (wrong) "Wrong PIN, try again" else "Challenge Tracker is locked",
                 color = if (wrong) cs.error else cs.onSurfaceVariant, fontSize = 14.sp
             )
             Spacer(Modifier.height(26.dp))

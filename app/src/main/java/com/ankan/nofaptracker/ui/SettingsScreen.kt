@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
@@ -77,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ankan.nofaptracker.APP_VERSION
 import com.ankan.nofaptracker.AppSettings
+import com.ankan.nofaptracker.CHALLENGE_PRESETS
 import com.ankan.nofaptracker.GOALS
 import com.ankan.nofaptracker.INTENSITY_GAPS
 import com.ankan.nofaptracker.INTENSITY_NAMES
@@ -94,6 +96,7 @@ fun SettingsScreen(
     onTheme: (Int) -> Unit,
     onAccent: (Int) -> Unit,
     onGoal: (Int) -> Unit,
+    onChallenge: (String, Int) -> Unit,
     onSetPin: (String) -> Unit,
     onSettings: ((AppSettings) -> AppSettings) -> Unit,
     onTestNotification: () -> Unit,
@@ -106,6 +109,8 @@ fun SettingsScreen(
     val context = LocalContext.current
     var why by remember { mutableStateOf(state.why) }
     var name by remember { mutableStateOf(cfg.name) }
+    var chName by remember { mutableStateOf(state.challengeName) }
+    var chMode by remember { mutableIntStateOf(state.challengeMode) }
     var affirmation by remember { mutableStateOf(cfg.affirmation) }
     var savedWhy by remember { mutableStateOf(false) }
     var savedProfile by remember { mutableStateOf(false) }
@@ -136,6 +141,7 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         val menu = listOf(
+            SettingsPage("Challenge", "What you are working on", Icons.Outlined.EmojiEvents),
             SettingsPage("Profile", "Name and your own motivation line", Icons.Outlined.Person),
             SettingsPage("Reason and goal", "Why you started and your target days", Icons.Outlined.Flag),
             SettingsPage("Appearance", "Theme, colors, text size, animations", Icons.Outlined.Palette),
@@ -181,6 +187,32 @@ fun SettingsScreen(
                     }
                     when (p) {
                         0 -> {
+                            Group("Challenge", "Track any goal: quit a habit, build a skill, get fit.", idx++) {
+                                OutlinedTextField(
+                                    value = chName, onValueChange = { if (it.length <= 24) chName = it },
+                                    modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Challenge name") }
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                Text("Type", fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.height(8.dp))
+                                SegControl(listOf("Quit a habit", "Build a habit"), chMode, { chMode = it })
+                                Spacer(Modifier.height(4.dp))
+                                Label(if (chMode == 0) "Counts clean days. Win button is for beating urges." else "Counts active days. Win button is for beating excuses.")
+                                Spacer(Modifier.height(12.dp))
+                                Text("Quick pick", fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.height(8.dp))
+                                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    CHALLENGE_PRESETS.forEach { (n, m) ->
+                                        SageChip(n, chName == n, { chName = n; chMode = m })
+                                    }
+                                }
+                                Spacer(Modifier.height(14.dp))
+                                PButton("Save challenge", { onChallenge(chName, chMode) }, Modifier.fillMaxWidth())
+                                Spacer(Modifier.height(6.dp))
+                                Label("Your streak and progress stay as they are. To begin a fresh challenge, use Reset on Home or Erase in Data.")
+                            }
+                        }
+                        1 -> {
                     Group("Profile", "Used in greetings and reminders.", idx++) {
                         OutlinedTextField(
                             value = name, onValueChange = { if (it.length <= 20) name = it },
@@ -203,7 +235,7 @@ fun SettingsScreen(
                         )
                     }
                         }
-                        1 -> {
+                        2 -> {
                     Group("My reason (My Why)", "Shown in the SOS toolkit and in the noon reminder.", idx++) {
                         OutlinedTextField(
                             value = why, onValueChange = { why = it },
@@ -219,7 +251,7 @@ fun SettingsScreen(
                         }
                     }
                         }
-                        2 -> {
+                        3 -> {
                     Group("Appearance", "System follows your phone's light or dark mode.", idx++) {
                         SegControl(listOf("Light", "Dark", "System"), state.themeMode, onTheme)
                         Spacer(Modifier.height(16.dp))
@@ -247,7 +279,7 @@ fun SettingsScreen(
                         SwitchRow("Growing tree", "Show the tree on the Home screen.", cfg.showTree) { v -> onSettings { it.copy(showTree = v) } }
                     }
                         }
-                        3 -> {
+                        4 -> {
                     Group("Home screen", "The streak, level, urge button and SOS always stay. Choose what else you see.", idx++) {
                         SwitchRow("This week", "Seven day clean overview.", cfg.homeWeek) { v -> onSettings { it.copy(homeWeek = v) } }
                         SwitchRow("Quick stats", "Urges, tasks and best streak.", cfg.homeStats) { v -> onSettings { it.copy(homeStats = v) } }
@@ -261,7 +293,7 @@ fun SettingsScreen(
                         SwitchRow("Goal picker", "Change your goal from Home.", cfg.homeGoals) { v -> onSettings { it.copy(homeGoals = v) } }
                     }
                         }
-                        4 -> {
+                        5 -> {
                     Group("Notifications", "Reminders that keep you motivated toward your goal.", idx++) {
                         SwitchRow("Enable notifications", "Master switch for every reminder.", cfg.notify) { v ->
                             onSettings { it.copy(notify = v) }
@@ -289,6 +321,12 @@ fun SettingsScreen(
                             Label("Reminders for a single task are set when you add or edit that task.")
                             SwitchRow("Pending task reminders", "Ask again and again until your tasks are done.", cfg.taskNudges, on) { v ->
                                 onSettings { it.copy(taskNudges = v) }
+                            }
+                            SwitchRow("Task alarms", "Ring at the alarm time of a task, again every 5 minutes until you start it.", cfg.alarms, on) { v ->
+                                onSettings { it.copy(alarms = v) }
+                            }
+                            SwitchRow("Keep running in background", "Stay active after the app is closed and start when the phone turns on.", cfg.keepAlive, on) { v ->
+                                onSettings { it.copy(keepAlive = v) }
                             }
                             SwitchRow("Milestone alerts", "Celebrate 1, 3, 7, 14, 30 days and more.", cfg.milestoneNotify, on) { v ->
                                 onSettings { it.copy(milestoneNotify = v) }
@@ -324,7 +362,7 @@ fun SettingsScreen(
                         }, Modifier.fillMaxWidth(), BtnKind.Secondary)
                     }
                         }
-                        5 -> {
+                        6 -> {
                     Group("Sound and feedback", "How the app responds when you do well.", idx++) {
                         SwitchRow("Task complete sound", "Play a calm sound when you finish a task.", cfg.sound) { v ->
                             onSettings { it.copy(sound = v) }
@@ -334,7 +372,7 @@ fun SettingsScreen(
                         SwitchRow("Confetti", "Celebrate urges beaten and finished days.", cfg.confetti) { v -> onSettings { it.copy(confetti = v) } }
                     }
                         }
-                        6 -> {
+                        7 -> {
                     Group("Privacy", "Your data never leaves this device.", idx++) {
                         SwitchRow("App lock (PIN)", "Ask for a 4-digit PIN when opening the app.", state.pin.isNotEmpty()) { v ->
                             if (v) showPin = true else onSetPin("")
@@ -347,7 +385,7 @@ fun SettingsScreen(
                         }
                     }
                         }
-                        7 -> {
+                        8 -> {
                     Group("Data", "Back up or clear everything.", idx++) {
                         PButton("Export backup", onExport, Modifier.fillMaxWidth(), BtnKind.Secondary)
                         Spacer(Modifier.height(10.dp))
@@ -375,11 +413,11 @@ fun SettingsScreen(
                         }
                     }
                         }
-                        8 -> {
-                    Group("About", "NoFap Tracker · Version $APP_VERSION", idx++) {
+                        9 -> {
+                    Group("About", "Challenge Tracker · Version $APP_VERSION", idx++) {
                         Text(
-                            "Built to help you stay consistent: a growing tree for every clean day, daily tasks to replace the urge, " +
-                                "a journal to understand your triggers, and an SOS toolkit for hard moments.",
+                            "A challenge and habit tracker: a growing tree for every day you stay on track, daily tasks with alerts and alarms, " +
+                                "XP and levels, a journal to understand yourself, and an SOS toolkit for hard moments.",
                             fontSize = 13.sp, color = cs.onSurfaceVariant, lineHeight = 19.sp
                         )
                     }

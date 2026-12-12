@@ -83,14 +83,15 @@ fun SheetDialog(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Un
 fun UrgeSheet(
     onDismiss: () -> Unit,
     onSave: (Int, Int, Int) -> Unit,
-    onQuick: () -> Unit
+    onQuick: () -> Unit,
+    title: String = "Urge beaten. Log it?"
 ) {
     val cs = MaterialTheme.colorScheme
     var intensity by remember { mutableFloatStateOf(5f) }
     var trigger by remember { mutableIntStateOf(-1) }
     var help by remember { mutableIntStateOf(-1) }
     SheetDialog(onDismiss) {
-        Text("Urge beaten. Log it?", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+        Text(title, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
         Text("Details help Insights find your patterns.", color = cs.onSurfaceVariant, fontSize = 13.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("How strong was it?", fontWeight = FontWeight.Bold)

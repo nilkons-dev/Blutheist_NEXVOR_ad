@@ -6,7 +6,7 @@ import java.util.Date
 import java.util.Locale
 
 const val DAY_MS = 86_400_000L
-const val APP_VERSION = "1.5.0"
+const val APP_VERSION = "1.6.0"
 val MILESTONES = listOf(1, 3, 7, 14, 30, 60, 90, 180, 365)
 val GOALS = listOf(7, 14, 30, 60, 90, 180, 365)
 val RANKS = listOf(
@@ -56,7 +56,11 @@ data class Task(
     val title: String,
     val category: String = "Body",
     val icon: Int = 0,
-    val remindMin: Int = -1
+    val remindMin: Int = -1,
+    /** Daily alarm time in minutes after midnight, or -1 for no alarm. */
+    val alarmMin: Int = -1,
+    /** Index into ALARM_TONES. */
+    val alarmTone: Int = 0
 )
 data class JournalEntry(
     val ms: Long,
@@ -85,7 +89,42 @@ data class TrackerState(
     val checkinDay: String = "",
     val checkinMood: Int = 0,
     val panicUsed: Boolean = false,
-    val settings: AppSettings = AppSettings()
+    val settings: AppSettings = AppSettings(),
+    /** The challenge being tracked, for example "No Fap", "Fitness" or "Learn guitar". */
+    val challengeName: String = "No Fap",
+    /** 0 = quit a habit, 1 = build a habit. Only changes the wording. */
+    val challengeMode: Int = 0
+)
+
+/** Words used in the UI. They change with the type of challenge. */
+class Wording(
+    val heading: String,
+    val winButton: String,
+    val winTitle: String,
+    val winSingular: String,
+    val winPlural: String,
+    val sos: String,
+    val dayWord: String,
+    val quest: String,
+    val sheetTitle: String
+)
+
+private val QUIT_WORDS = Wording(
+    "Clean for", "I resisted an urge", "Urges beaten", "urge", "urges",
+    "Urge Help (SOS)", "clean", "Stay clean today", "Urge beaten. Log it?"
+)
+private val BUILD_WORDS = Wording(
+    "On track for", "I beat an excuse", "Excuses beaten", "excuse", "excuses",
+    "Need a push (SOS)", "on track", "Stay on track today", "Excuse beaten. Log it?"
+)
+
+fun wordingFor(mode: Int): Wording = if (mode == 1) BUILD_WORDS else QUIT_WORDS
+
+/** Ready made challenges: name and mode (0 = quit, 1 = build). */
+val CHALLENGE_PRESETS = listOf(
+    "No Fap" to 0, "No Smoking" to 0, "No Sugar" to 0, "No Social Media" to 0, "No Junk Food" to 0,
+    "Fitness" to 1, "Learn a Skill" to 1, "Daily Reading" to 1, "Meditation" to 1,
+    "Study Hard" to 1, "Drink Water" to 1, "Wake Up Early" to 1
 )
 
 /** User customisation. Stored as one JSON object. Times are minutes after midnight. */
@@ -116,6 +155,10 @@ data class AppSettings(
     val taskNudges: Boolean = true,
     val homeQuests: Boolean = true,
     val homeTasks: Boolean = true,
+    /** Master switch for task alarms. */
+    val alarms: Boolean = true,
+    /** Keep a small notification so the app keeps running in the background. */
+    val keepAlive: Boolean = true,
     val milestoneNotify: Boolean = true,
     val lockOnLeave: Boolean = false,
     val secureScreen: Boolean = false

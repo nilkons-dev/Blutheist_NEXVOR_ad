@@ -112,7 +112,7 @@ fun LevelUpDialog(info: XpInfo, onDismiss: () -> Unit) {
             Text(info.title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = cs.primary)
             Spacer(Modifier.height(8.dp))
             Text(
-                "Your discipline is paying off. Keep earning XP by finishing tasks and beating urges.",
+                "Your discipline is paying off. Keep earning XP by finishing tasks and keeping your streak alive.",
                 fontSize = 14.sp, color = cs.onSurfaceVariant, textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(18.dp))

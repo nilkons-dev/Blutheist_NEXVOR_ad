@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +43,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ankan.nofaptracker.ALARM_TONES
+import com.ankan.nofaptracker.Sfx
 import com.ankan.nofaptracker.Task
 import com.ankan.nofaptracker.clockText
 
@@ -110,7 +113,7 @@ fun ReminderPicker(minute: Int, onChange: (Int) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("Reminder", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text("Task time", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         SageChip(if (minute < 0) "Set time" else clockText(minute), minute >= 0, {
             val start = if (minute < 0) 9 * 60 else minute
             TimePickerDialog(context, { _, h, m -> onChange(h * 60 + m) }, start / 60, start % 60, false).show()
@@ -119,10 +122,85 @@ fun ReminderPicker(minute: Int, onChange: (Int) -> Unit) {
     }
 }
 
+/** Daily alarm for a task: a time and one of the 30 tones. */
 @Composable
-fun TaskEditDialog(task: Task, onSave: (Int, Int) -> Unit, onDismiss: () -> Unit) {
+fun AlarmPicker(minute: Int, tone: Int, onChange: (Int, Int) -> Unit) {
+    val context = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    var showTones by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("Alarm", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            SageChip(if (minute < 0) "Set alarm" else clockText(minute), minute >= 0, {
+                val start = if (minute < 0) 8 * 60 else minute
+                TimePickerDialog(context, { _, h, m -> onChange(h * 60 + m, tone) }, start / 60, start % 60, false).show()
+            })
+            if (minute >= 0) SageChip("Clear", false, { onChange(-1, tone) })
+        }
+        if (minute >= 0) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Tone", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                SageChip(ALARM_TONES.getOrElse(tone) { ALARM_TONES[0] }.first, true, { showTones = true })
+            }
+            Text(
+                "Rings for 1 minute at the alarm time. If you do not start the task, it rings again every 5 minutes.",
+                fontSize = 12.sp, color = cs.onSurfaceVariant
+            )
+        }
+    }
+    if (showTones) {
+        ToneDialog(tone, { onChange(minute, it) }, { showTones = false })
+    }
+}
+
+@Composable
+private fun ToneDialog(selected: Int, onSelect: (Int) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    DisposableEffect(Unit) { onDispose { Sfx.stopPreview() } }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Alarm tone") },
+        text = {
+            Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+                ALARM_TONES.forEachIndexed { i, tone ->
+                    val sel = i == selected
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                            .pressClick { onSelect(i); Sfx.previewTone(context, i) }
+                            .padding(vertical = 10.dp, horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            Modifier.size(22.dp).clip(CircleShape)
+                                .background(if (sel) cs.primary else Color.Transparent)
+                                .border(2.dp, if (sel) cs.primary else cs.onSurfaceVariant, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) { if (sel) AppIcon(Icons.Filled.Check, size = 14.dp, tint = cs.onPrimary) }
+                        Text(tone.first, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
+    )
+}
+
+@Composable
+fun TaskEditDialog(task: Task, onSave: (Int, Int, Int, Int) -> Unit, onDismiss: () -> Unit) {
     var icon by remember { mutableIntStateOf(task.icon) }
     var minute by remember { mutableIntStateOf(task.remindMin) }
+    var alarm by remember { mutableIntStateOf(task.alarmMin) }
+    var tone by remember { mutableIntStateOf(task.alarmTone) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(task.title, maxLines = 2) },
@@ -133,14 +211,15 @@ fun TaskEditDialog(task: Task, onSave: (Int, Int) -> Unit, onDismiss: () -> Unit
             ) {
                 ReminderPicker(minute) { minute = it }
                 Text(
-                    "You get a notification at this time asking if the task is done.",
+                    "Alerts come 15, 5 and 1 minute before. At this time you get Done, Not done and Wait buttons.",
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                AlarmPicker(alarm, tone) { a, t -> alarm = a; tone = t }
                 Spacer(Modifier.height(2.dp))
                 IconPicker(icon) { icon = it }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(icon, minute) }) { Text("Save") } },
+        confirmButton = { TextButton(onClick = { onSave(icon, minute, alarm, tone) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }

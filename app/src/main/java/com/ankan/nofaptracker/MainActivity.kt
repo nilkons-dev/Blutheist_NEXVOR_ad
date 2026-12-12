@@ -81,6 +81,7 @@ import kotlinx.coroutines.delay
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Notifier.ensureChannels(this)
         setContent { AppRoot() }
     }
 }
@@ -126,6 +127,9 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
         }
     }
     // Keep reminders in line with the settings and the streak.
+    LaunchedEffect(state.settings.keepAlive, state.challengeName) {
+        if (state.settings.keepAlive) KeepAliveService.start(context) else KeepAliveService.stop(context)
+    }
     LaunchedEffect(state.settings, state.startMs, state.tasks) { ReminderScheduler.scheduleAll(context, state) }
 
     // Lock again when the user leaves the app, if they asked for it.
@@ -181,7 +185,7 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
             bannerSub = when {
                 perfect -> "Perfect day bonus! Every task done"
                 note.isNotEmpty() -> note
-                else -> "New clean day reached"
+                else -> "New day completed"
             }
             bannerOn = true
             if (perfect || note.isEmpty()) celebrate()
@@ -205,6 +209,7 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
             if (cfg.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             if (tasksDone + 1 == state.tasks.size) celebrate()
         }
+        if (!wasDone) taskFinished(context, id)
         vm.toggleTask(id, today)
     }
 
@@ -270,9 +275,10 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
                     onTaskToggle = toggleTask,
                     onStart = vm::start,
                     onReset = vm::reset,
-                    onQuickUrge = { rewardNote = "Urge beaten"; vm.urgeResisted() },
-                    onLogUrge = { i, t, h -> rewardNote = "Urge beaten"; vm.urgeLogged(i, t, h) },
+                    onQuickUrge = { rewardNote = "Win logged"; vm.urgeResisted() },
+                    onLogUrge = { i, t, h -> rewardNote = "Win logged"; vm.urgeLogged(i, t, h) },
                     onGoal = vm::setGoal,
+                    onChallenge = vm::setChallenge,
                     onCheckIn = { mood -> rewardNote = "Daily check-in"; vm.checkIn(mood, today) },
                     onPanicUsed = { if (!state.panicUsed) rewardNote = "SOS toolkit used"; vm.markPanicUsed() },
                     onCelebrate = celebrate,
@@ -280,7 +286,11 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
                 )
                 1 -> TasksScreen(
                     state = state, now = now,
-                    onToggle = { id -> rewardNote = "Task complete"; vm.toggleTask(id, today) },
+                    onToggle = { id ->
+                        rewardNote = "Task complete"
+                        if (id !in doneToday) taskFinished(context, id)
+                        vm.toggleTask(id, today)
+                    },
                     onAdd = vm::addTask,
                     onUpdate = vm::updateTask,
                     onDelete = vm::deleteTask,
@@ -312,7 +322,7 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
                     onExport = {
                         val send = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "NoFap Tracker backup")
+                            putExtra(Intent.EXTRA_SUBJECT, "Challenge Tracker backup")
                             putExtra(Intent.EXTRA_TEXT, vm.exportText())
                         }
                         context.startActivity(Intent.createChooser(send, "Export backup"))
@@ -330,4 +340,13 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
         )
         levelUp?.let { LevelUpDialog(it) { levelUp = null } }
     }
+}
+
+/** Ends today's alarm chain and clears waiting notifications once a task is finished in the app. */
+private fun taskFinished(context: android.content.Context, id: Long) {
+    try {
+        AlarmController.markStarted(context, id, System.currentTimeMillis())
+        AlarmController.stop(context, id)
+        Notifier.cancel(context, 2000 + (id % 1000).toInt())
+    } catch (e: Exception) { }
 }
