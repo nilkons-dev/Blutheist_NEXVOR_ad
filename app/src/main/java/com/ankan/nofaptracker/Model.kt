@@ -6,7 +6,7 @@ import java.util.Date
 import java.util.Locale
 
 const val DAY_MS = 86_400_000L
-const val APP_VERSION = "1.4.0"
+const val APP_VERSION = "1.4.1"
 val MILESTONES = listOf(1, 3, 7, 14, 30, 60, 90, 180, 365)
 val GOALS = listOf(7, 14, 30, 60, 90, 180, 365)
 val RANKS = listOf(
