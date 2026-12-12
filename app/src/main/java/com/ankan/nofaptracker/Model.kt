@@ -6,7 +6,7 @@ import java.util.Date
 import java.util.Locale
 
 const val DAY_MS = 86_400_000L
-const val APP_VERSION = "1.3.1"
+const val APP_VERSION = "1.4.0"
 val MILESTONES = listOf(1, 3, 7, 14, 30, 60, 90, 180, 365)
 val GOALS = listOf(7, 14, 30, 60, 90, 180, 365)
 val RANKS = listOf(
@@ -101,12 +101,13 @@ data class AppSettings(
     val confetti: Boolean = true,
     val animations: Boolean = true,
     val notify: Boolean = true,
-    val morningOn: Boolean = true,
-    val morningMin: Int = 8 * 60,
-    val noonOn: Boolean = true,
-    val noonMin: Int = 14 * 60,
-    val eveningOn: Boolean = true,
-    val eveningMin: Int = 21 * 60 + 30,
+    /** Hours between motivation reminders (1 to 4) inside the active window. */
+    val freqHours: Int = 2,
+    val startMin: Int = 8 * 60,
+    val endMin: Int = 22 * 60,
+    /** Also remind about tasks that are still pending today. */
+    val taskNudges: Boolean = true,
+    val homeQuests: Boolean = true,
     val milestoneNotify: Boolean = true,
     val lockOnLeave: Boolean = false,
     val secureScreen: Boolean = false

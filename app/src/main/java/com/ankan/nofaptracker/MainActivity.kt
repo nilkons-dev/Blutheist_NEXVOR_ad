@@ -17,7 +17,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.Alignment
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -55,6 +65,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ankan.nofaptracker.ui.Confetti
+import com.ankan.nofaptracker.ui.LevelUpDialog
+import com.ankan.nofaptracker.ui.RewardBanner
 import com.ankan.nofaptracker.ui.HomeScreen
 import com.ankan.nofaptracker.ui.JournalScreen
 import com.ankan.nofaptracker.ui.LockScreen
@@ -142,6 +154,45 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
         if (cfg.haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
     }
     val today = dayKey(now)
+
+    // Game: XP, levels and rewards are worked out from the saved data.
+    val curDays = state.startMs?.let { ((now - it) / DAY_MS).toInt() } ?: 0
+    val xpTotal = remember(state, curDays) { totalXp(state, now) }
+    val xp = remember(xpTotal) { levelOf(xpTotal) }
+    val quests = remember(state, today) { dailyQuests(state, now) }
+    var lastXp by remember { mutableIntStateOf(xpTotal) }
+    var rewardNote by remember { mutableStateOf("") }
+    var bannerOn by remember { mutableStateOf(false) }
+    var bannerTitle by remember { mutableStateOf("") }
+    var bannerSub by remember { mutableStateOf("") }
+    var levelUp by remember { mutableStateOf<XpInfo?>(null) }
+    LaunchedEffect(xpTotal) {
+        val delta = xpTotal - lastXp
+        val before = levelOf(lastXp).level
+        lastXp = xpTotal
+        if (delta <= 0) {
+            bannerOn = false
+        } else {
+            val note = rewardNote
+            rewardNote = ""
+            val perfect = note == "Task complete" && delta >= XP_TASK + XP_PERFECT_DAY
+            bannerTitle = "+$delta XP"
+            bannerSub = when {
+                perfect -> "Perfect day bonus! Every task done"
+                note.isNotEmpty() -> note
+                else -> "New clean day reached"
+            }
+            bannerOn = true
+            if (perfect || note.isEmpty()) celebrate()
+            val after = levelOf(xpTotal)
+            if (after.level > before) {
+                levelUp = after
+                if (cfg.sound) Sfx.playComplete(context)
+            }
+            delay(2400)
+            bannerOn = false
+        }
+    }
     val doneToday = state.completions[today] ?: emptySet()
     val tasksDone = state.tasks.count { it.id in doneToday }
 
@@ -187,22 +238,36 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
             }
         ) { padding ->
             val mod = Modifier.fillMaxSize().padding(padding)
-            when (tab) {
+            AnimatedContent(
+                targetState = tab,
+                transitionSpec = {
+                    if (!cfg.animations) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        val dir = if (targetState > initialState) 1 else -1
+                        (fadeIn(tween(280)) + slideInHorizontally(tween(320)) { full -> full / 8 * dir }) togetherWith
+                            (fadeOut(tween(160)) + slideOutHorizontally(tween(320)) { full -> -full / 8 * dir })
+                    }
+                },
+                label = "tabs"
+            ) { page ->
+            when (page) {
                 0 -> HomeScreen(
                     state = state, now = now, tasksDone = tasksDone, tasksTotal = state.tasks.size,
+                    xp = xp, quests = quests,
                     onStart = vm::start,
                     onReset = vm::reset,
-                    onQuickUrge = vm::urgeResisted,
-                    onLogUrge = vm::urgeLogged,
+                    onQuickUrge = { rewardNote = "Urge beaten"; vm.urgeResisted() },
+                    onLogUrge = { i, t, h -> rewardNote = "Urge beaten"; vm.urgeLogged(i, t, h) },
                     onGoal = vm::setGoal,
-                    onCheckIn = { mood -> vm.checkIn(mood, today) },
-                    onPanicUsed = vm::markPanicUsed,
+                    onCheckIn = { mood -> rewardNote = "Daily check-in"; vm.checkIn(mood, today) },
+                    onPanicUsed = { if (!state.panicUsed) rewardNote = "SOS toolkit used"; vm.markPanicUsed() },
                     onCelebrate = celebrate,
                     modifier = mod
                 )
                 1 -> TasksScreen(
                     state = state, now = now,
-                    onToggle = { id -> vm.toggleTask(id, today) },
+                    onToggle = { id -> rewardNote = "Task complete"; vm.toggleTask(id, today) },
                     onAdd = vm::addTask,
                     onDelete = vm::deleteTask,
                     onCelebrate = celebrate,
@@ -212,7 +277,7 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
                     },
                     modifier = mod
                 )
-                2 -> JournalScreen(state, vm::addJournal, vm::deleteJournal, mod)
+                2 -> JournalScreen(state, { m, n, t -> rewardNote = "Journal entry"; vm.addJournal(m, n, t) }, vm::deleteJournal, mod)
                 3 -> ProgressScreen(state, now, mod)
                 else -> SettingsScreen(
                     state = state, isDark = dark,
@@ -223,8 +288,8 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
                     onSettings = vm::updateSettings,
                     onTestNotification = {
                         if (Notifier.canPost(context)) {
-                            val (title, body) = buildMessage(SLOT_TEST, state, System.currentTimeMillis())
-                            Notifier.show(context, SLOT_TEST, title, body)
+                            val (title, body) = buildMessage(KIND_TEST, state, System.currentTimeMillis())
+                            Notifier.show(context, KIND_TEST, title, body)
                         } else {
                             Toast.makeText(context, "Allow notifications first, then tap again", Toast.LENGTH_SHORT).show()
                         }
@@ -242,7 +307,13 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
                     modifier = mod
                 )
             }
+            }
         }
         Confetti(burst, Modifier.fillMaxSize())
+        RewardBanner(
+            visible = bannerOn, title = bannerTitle, subtitle = bannerSub,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 14.dp)
+        )
+        levelUp?.let { LevelUpDialog(it) { levelUp = null } }
     }
 }

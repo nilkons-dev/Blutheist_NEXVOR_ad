@@ -1,76 +1,140 @@
 package com.ankan.nofaptracker
 
 import java.util.Calendar
+import kotlin.random.Random
 
-const val SLOT_MORNING = 1
-const val SLOT_NOON = 2
-const val SLOT_EVENING = 3
+/** Alarm slots (also used as PendingIntent request codes). */
+const val SLOT_TICK = 1
 const val SLOT_MILESTONE = 4
-const val SLOT_TEST = 9
+
+/** What a notification is about. */
+const val KIND_MORNING = 1
+const val KIND_MOTIVATE = 2
+const val KIND_TASKS = 3
+const val KIND_EVENING = 4
+const val KIND_MILESTONE = 5
+const val KIND_TEST = 9
+
+private val STRONG = listOf(
+    "The pain of discipline weighs grams. The pain of regret weighs tons.",
+    "Nobody is coming to save you. Get up and win this day.",
+    "Your future self is watching what you do right now.",
+    "The urge is a liar. It promises pleasure and delivers shame.",
+    "Every clean day is another log on the fire. Burn the old you.",
+    "You are not tired. You are being tested. Pass it.",
+    "Comfort is a slow death. Choose the hard road today.",
+    "Be the man your younger self prayed to become.",
+    "Discipline is the bridge between your goals and your reality.",
+    "Silence the craving. Let your results do the talking.",
+    "Every relapse starts with the same lie: just this once.",
+    "You do not rise to your wishes. You fall to your habits. Build better ones.",
+    "Dark thoughts end when you move. Stand up. Walk. Now.",
+    "Your streak is your armor. Do not take it off.",
+    "A king rules himself first.",
+    "Win the next ten minutes. Then win the next ten.",
+    "Hard days make unbreakable men.",
+    "Not today. Not ever again. Stay dangerous to your old habits.",
+    "The version of you that quits is the one you are leaving behind.",
+    "Control your mind or it will control you.",
+    "Greatness is built in silence, in private, in moments no one sees.",
+    "Sweat now or regret later. Finish your tasks.",
+    "Your focus is a weapon. Do not waste it on a moment of weakness.",
+    "Every urge you beat adds to your power.",
+    "Be ruthless with your habits and kind to your future.",
+    "You were not built to be average. Act like it.",
+    "Discipline today. Freedom tomorrow.",
+    "The fire in you can heal or destroy. You choose.",
+    "Pressure builds diamonds. Do not crack now.",
+    "Stay sharp. The night is when weak men fall and strong men are made.",
+    "One more clean day. That is the only war you need to win today.",
+    "Respect yourself enough to keep every promise you made."
+)
 
 private val MORNING = listOf(
-    "A fresh day. Your streak grows only if you decide it does.",
-    "Start strong. Drink water, move your body, protect your streak.",
-    "Today is another chance to keep a promise to yourself.",
-    "Small choices this morning decide who you are tonight.",
-    "You are building something that lasts. Show up today."
-)
-private val NOON = listOf(
-    "Halfway through the day. Stay busy, stay strong.",
-    "If an urge shows up, breathe. It will pass in a few minutes.",
-    "Check your tasks. One more done is one more win.",
-    "Boredom is the enemy. Do something useful right now.",
-    "You have come this far. Do not trade it for a moment."
+    "A new day, a new chance to level up. Take it.",
+    "Rise. Drink water. Move your body. Protect the streak.",
+    "Today you build the man you will be tomorrow.",
+    "Start the day with a win. Finish your first task now."
 )
 private val EVENING = listOf(
-    "Evenings are the hardest. Put the phone down and stay active.",
-    "Write one line in your journal before bed. Reflection keeps you honest.",
-    "Finish your tasks, then rest. You earned another strong day.",
-    "Late night is when urges lie the loudest. Do not listen.",
-    "Close the day proud. Tomorrow's streak starts with tonight."
+    "Night is the hardest battle. Phone down, stay busy, stay strong.",
+    "Close the day with pride. Finish what is pending and write one line in your journal.",
+    "Late hours are when urges lie the loudest. Do not listen.",
+    "Another day almost won. Do not give it away tonight."
 )
 
-private fun pick(list: List<String>): String =
-    list[Calendar.getInstance().get(Calendar.DAY_OF_YEAR) % list.size]
+private fun <T> rnd(list: List<T>): T = list[Random(System.nanoTime()).nextInt(list.size)]
 
-/** Returns title and body for a reminder. Uses the streak, name, reason and task progress. */
-fun buildMessage(slot: Int, s: TrackerState, now: Long): Pair<String, String> {
+private fun names(list: List<String>): String = when {
+    list.isEmpty() -> ""
+    list.size == 1 -> list[0]
+    list.size == 2 -> "${list[0]} and ${list[1]}"
+    else -> "${list[0]}, ${list[1]} and ${list.size - 2} more"
+}
+
+/** Returns title and body. Uses the streak, level, name, reason and the tasks still pending. */
+fun buildMessage(kind: Int, s: TrackerState, now: Long): Pair<String, String> {
     val c = s.settings
     val who = c.name.trim()
     val days = s.startMs?.let { ((now - it).coerceAtLeast(0L) / DAY_MS).toInt() } ?: -1
-    val done = (s.completions[dayKey(now)] ?: emptySet()).count { id -> s.tasks.any { it.id == id } }
+    val ids = (s.completions[dayKey(now)] ?: emptySet())
+    val pending = s.tasks.filter { it.id !in ids }.map { it.title }
     val total = s.tasks.size
+    val lv = levelOf(totalXp(s, now))
+    val tag = "Level ${lv.level} ${lv.title}"
+    val first = if (who.isNotEmpty()) "$who, " else ""
 
-    if (slot == SLOT_MILESTONE) {
-        val title = if (who.isNotEmpty()) "$who, $days days strong" else "$days days strong"
-        return title to "You reached a ${days}-day milestone. Be proud of how far you have come."
+    if (kind == KIND_MILESTONE) {
+        return "$days days strong" to "${first}you reached a $days-day milestone. +$XP_MILESTONE XP earned. Be proud and keep going."
     }
     if (days < 0) {
         return "Start your journey" to "Open the app and begin your streak today. Day one is the hardest and the most important."
     }
-    val base = when (slot) {
-        SLOT_MORNING -> pick(MORNING)
-        SLOT_NOON -> pick(NOON)
-        SLOT_EVENING -> pick(EVENING)
-        else -> "Notifications are working. Keep going."
+    val streakLine = "Streak: $days ${if (days == 1) "day" else "days"} · $tag"
+    return when (kind) {
+        KIND_MORNING -> {
+            val line = c.affirmation.trim().ifEmpty { rnd(MORNING) }
+            (if (who.isNotEmpty()) "Rise, $who" else "Rise and conquer") to
+                "$line\n$streakLine" + if (total > 0) "\nToday's missions: $total tasks. Each gives +$XP_TASK XP." else ""
+        }
+        KIND_TASKS -> {
+            if (pending.isEmpty()) {
+                "All missions complete" to "${first}every task is done today. Perfect day bonus earned. Stay strong tonight.\n$streakLine"
+            } else {
+                val head = rnd(listOf("Did you finish your tasks?", "Mission check", "Pending missions", "Time to act"))
+                head to "${first}${pending.size} of $total tasks still pending: ${names(pending)}.\n" +
+                    rnd(listOf(
+                        "Open the app and finish them now. +$XP_TASK XP each.",
+                        "Do not postpone. Discipline is doing it before you feel like it.",
+                        "Finish all of them for a +$XP_PERFECT_DAY XP perfect day bonus."
+                    ))
+            }
+        }
+        KIND_EVENING -> {
+            val note = if (pending.isNotEmpty()) "\nStill pending: ${names(pending)}. Finish before midnight."
+            else if (total > 0) "\nAll tasks done today. Well earned." else ""
+            (if (who.isNotEmpty()) "Night watch, $who" else "Night watch") to "${rnd(EVENING)}\n$streakLine$note"
+        }
+        KIND_TEST -> "Test notification" to "${first}notifications are working.\n${rnd(STRONG)}"
+        else -> {
+            val extra = if (s.why.isNotBlank() && Random(System.nanoTime()).nextInt(3) == 0)
+                "\nYour why: ${s.why.trim()}" else ""
+            (if (who.isNotEmpty()) "Stay strong, $who" else "Stay strong") to "${rnd(STRONG)}\n$streakLine$extra"
+        }
     }
-    val title = when (slot) {
-        SLOT_MORNING -> if (who.isNotEmpty()) "Good morning, $who" else "Good morning"
-        SLOT_NOON -> "Day ${days + 1} check-in"
-        SLOT_EVENING -> if (who.isNotEmpty()) "Evening, $who" else "Evening reminder"
-        else -> "Test notification"
-    }
-    val extra = StringBuilder()
-    if (slot == SLOT_MORNING) {
-        if (c.affirmation.isNotBlank()) extra.append(c.affirmation.trim())
-        else extra.append(base)
-        extra.append("\nStreak: ").append(days).append(if (days == 1) " day." else " days.")
-    } else if (slot == SLOT_NOON) {
-        extra.append(base)
-        if (s.why.isNotBlank()) extra.append("\nYour why: ").append(s.why.trim())
-    } else {
-        extra.append(base)
-        if (total > 0) extra.append("\nTasks today: ").append(done).append(" of ").append(total).append(".")
-    }
-    return title to extra.toString()
+}
+
+/** Picks what the reminder at position [index] of [count] should be about. */
+fun kindForTick(index: Int, count: Int, s: TrackerState, now: Long): Int {
+    if (count <= 1 || index == 0) return KIND_MORNING
+    if (index == count - 1) return KIND_EVENING
+    val ids = s.completions[dayKey(now)] ?: emptySet()
+    val hasPending = s.tasks.any { it.id !in ids }
+    return if (s.settings.taskNudges && hasPending && index % 2 == 1) KIND_TASKS else KIND_MOTIVATE
+}
+
+fun minuteOfDay(ms: Long): Int {
+    val c = Calendar.getInstance()
+    c.timeInMillis = ms
+    return c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
 }

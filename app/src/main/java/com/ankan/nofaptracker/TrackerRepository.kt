@@ -166,9 +166,8 @@ class TrackerRepository(context: Context) {
         .put("hWhy", c.homeWhy).put("hQuote", c.homeQuote).put("hGoals", c.homeGoals)
         .put("sound", c.sound).put("haptic", c.haptics).put("confetti", c.confetti)
         .put("anim", c.animations).put("notify", c.notify)
-        .put("mOn", c.morningOn).put("mMin", c.morningMin)
-        .put("nOn", c.noonOn).put("nMin", c.noonMin)
-        .put("eOn", c.eveningOn).put("eMin", c.eveningMin)
+        .put("freq", c.freqHours).put("sMin", c.startMin).put("eMin", c.endMin)
+        .put("nudge", c.taskNudges).put("hQuest", c.homeQuests)
         .put("mileN", c.milestoneNotify).put("lockLeave", c.lockOnLeave).put("secure", c.secureScreen)
 
     private fun parseSettings(json: String?): AppSettings = try {
@@ -192,12 +191,11 @@ class TrackerRepository(context: Context) {
             confetti = o.optBoolean("confetti", d.confetti),
             animations = o.optBoolean("anim", d.animations),
             notify = o.optBoolean("notify", d.notify),
-            morningOn = o.optBoolean("mOn", d.morningOn),
-            morningMin = o.optInt("mMin", d.morningMin).coerceIn(0, 1439),
-            noonOn = o.optBoolean("nOn", d.noonOn),
-            noonMin = o.optInt("nMin", d.noonMin).coerceIn(0, 1439),
-            eveningOn = o.optBoolean("eOn", d.eveningOn),
-            eveningMin = o.optInt("eMin", d.eveningMin).coerceIn(0, 1439),
+            freqHours = o.optInt("freq", d.freqHours).coerceIn(1, 4),
+            startMin = o.optInt("sMin", d.startMin).coerceIn(0, 1439),
+            endMin = o.optInt("eMin", d.endMin).coerceIn(0, 1439),
+            taskNudges = o.optBoolean("nudge", d.taskNudges),
+            homeQuests = o.optBoolean("hQuest", d.homeQuests),
             milestoneNotify = o.optBoolean("mileN", d.milestoneNotify),
             lockOnLeave = o.optBoolean("lockLeave", d.lockOnLeave),
             secureScreen = o.optBoolean("secure", d.secureScreen)

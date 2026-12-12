@@ -54,6 +54,8 @@ import androidx.compose.ui.unit.sp
 import com.ankan.nofaptracker.CATEGORIES
 import com.ankan.nofaptracker.DAY_MS
 import com.ankan.nofaptracker.SUGGESTIONS
+import com.ankan.nofaptracker.XP_PERFECT_DAY
+import com.ankan.nofaptracker.XP_TASK
 import com.ankan.nofaptracker.longDate
 import com.ankan.nofaptracker.weekdayLetter
 import com.ankan.nofaptracker.Task
@@ -107,6 +109,7 @@ fun TasksScreen(
                         if (total > 0 && done == total) "All done. Great discipline today!" else "tasks done today",
                         fontSize = 13.sp, color = cs.onSurfaceVariant
                     )
+                    Text("Each task +$XP_TASK XP · all done +$XP_PERFECT_DAY XP bonus", fontSize = 11.5.sp, color = cs.onSurfaceVariant)
                     Spacer(Modifier.height(4.dp))
                     Text("Best habit streak: $bestStreak ${if (bestStreak == 1) "day" else "days"}",
                         fontSize = 12.5.sp, color = cs.primary, fontWeight = FontWeight.Bold)

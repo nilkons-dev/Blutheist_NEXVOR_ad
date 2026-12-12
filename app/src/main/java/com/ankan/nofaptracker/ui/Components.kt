@@ -1,6 +1,7 @@
 package com.ankan.nofaptracker.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -8,6 +9,10 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -65,7 +70,7 @@ import kotlin.random.Random
 @Composable
 fun AppCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().animateContentSize(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant)
@@ -120,6 +125,17 @@ fun AppProgressBar(
     }
 }
 
+/** Gentle breathing scale for the most important button. */
+@Composable
+fun Modifier.pulse(): Modifier {
+    if (!LocalAnimations.current) return this
+    val t = rememberInfiniteTransition(label = "pulse")
+    val k by t.animateFloat(
+        1f, 1.025f, infiniteRepeatable(tween(1300, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "k"
+    )
+    return this.graphicsLayer { scaleX = k; scaleY = k }
+}
+
 /** Fade and slide in, staggered by index. Plays once when the item first appears. */
 @Composable
 fun Modifier.enter(index: Int): Modifier {
@@ -142,8 +158,8 @@ fun Modifier.pressClick(onClick: () -> Unit): Modifier = composed {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val s by animateFloatAsState(
-        if (pressed) 0.95f else 1f,
-        spring(stiffness = Spring.StiffnessMedium), label = "press"
+        if (pressed) 0.93f else 1f,
+        spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium), label = "press"
     )
     this
         .graphicsLayer { scaleX = s; scaleY = s }
@@ -164,8 +180,8 @@ fun PButton(
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val s by animateFloatAsState(
-        if (pressed) 0.95f else 1f,
-        spring(stiffness = Spring.StiffnessMedium), label = "btn"
+        if (pressed) 0.93f else 1f,
+        spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium), label = "btn"
     )
     val colors = when (kind) {
         BtnKind.Primary -> ButtonDefaults.buttonColors(containerColor = cs.primary, contentColor = cs.onPrimary)

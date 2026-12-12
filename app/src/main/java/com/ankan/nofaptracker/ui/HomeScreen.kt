@@ -55,6 +55,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ankan.nofaptracker.DAY_MS
+import com.ankan.nofaptracker.Quest
+import com.ankan.nofaptracker.XP_URGE
+import com.ankan.nofaptracker.XpInfo
 import com.ankan.nofaptracker.GOALS
 import com.ankan.nofaptracker.MILESTONES
 import com.ankan.nofaptracker.MOODS
@@ -79,6 +82,8 @@ fun HomeScreen(
     now: Long,
     tasksDone: Int,
     tasksTotal: Int,
+    xp: XpInfo,
+    quests: List<Quest>,
     onStart: () -> Unit,
     onReset: (String) -> Unit,
     onQuickUrge: () -> Unit,
@@ -126,7 +131,7 @@ fun HomeScreen(
                 Modifier.clip(RoundedCornerShape(50)).background(gold.copy(alpha = 0.14f))
                     .border(1.dp, gold.copy(alpha = 0.5f), RoundedCornerShape(50))
                     .padding(horizontal = 13.dp, vertical = 7.dp)
-            ) { Text(rankFor(days), color = gold, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+            ) { Text("Lv ${xp.level} · ${rankFor(days)}", color = gold, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
         }
 
         // Hero
@@ -139,7 +144,7 @@ fun HomeScreen(
                     Spacer(Modifier.height(6.dp))
                     Text("Your streak starts the moment you tap.", color = cs.onSurfaceVariant, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(18.dp))
-                    PButton("Start My Journey", onStart, Modifier.fillMaxWidth())
+                    PButton("Start My Journey", onStart, Modifier.fillMaxWidth().pulse())
                 }
             }
         } else {
@@ -186,6 +191,9 @@ fun HomeScreen(
                 )
             }
         }
+
+        LevelCard(xp, Modifier.enter(2))
+        if (cfg.homeQuests) QuestsCard(quests, Modifier.enter(2))
 
         // Week
         if (cfg.homeWeek) AppCard(Modifier.enter(2)) {
@@ -264,7 +272,7 @@ fun HomeScreen(
         }
 
         // Actions
-        Box(Modifier.enter(6)) { PButton("I resisted an urge  +1", { showUrge = true }, Modifier.fillMaxWidth()) }
+        Box(Modifier.enter(6)) { PButton("I resisted an urge  +$XP_URGE XP", { showUrge = true }, Modifier.fillMaxWidth().pulse()) }
         Row(Modifier.fillMaxWidth().enter(7), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PButton("Urge Help (SOS)", { panicTab = 0 }, Modifier.weight(1f), BtnKind.Secondary)
             if (start != null) PButton("Reset", { showReset = true }, Modifier.weight(1f), BtnKind.Danger)

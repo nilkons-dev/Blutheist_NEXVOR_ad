@@ -175,7 +175,7 @@ fun SettingsScreen(
         }
 
         // Home layout
-        Group("Home screen", "The streak, urge button and SOS always stay. Choose what else you see.", idx++) {
+        Group("Home screen", "The streak, level, urge button and SOS always stay. Choose what else you see.", idx++) {
             SwitchRow("This week", "Seven day clean overview.", cfg.homeWeek) { v -> onSettings { it.copy(homeWeek = v) } }
             SwitchRow("Quick stats", "Urges, tasks and best streak.", cfg.homeStats) { v -> onSettings { it.copy(homeStats = v) } }
             SwitchRow("Next milestone", "Progress to the next goal.", cfg.homeMilestone) { v -> onSettings { it.copy(homeMilestone = v) } }
@@ -183,6 +183,7 @@ fun SettingsScreen(
             SwitchRow("Urge toolkit", "Shortcuts to breathe, ground, move.", cfg.homeToolkit) { v -> onSettings { it.copy(homeToolkit = v) } }
             SwitchRow("My why", "Your reason, always in view.", cfg.homeWhy) { v -> onSettings { it.copy(homeWhy = v) } }
             SwitchRow("Daily motivation", "A quote or your own line.", cfg.homeQuote) { v -> onSettings { it.copy(homeQuote = v) } }
+            SwitchRow("Daily quests", "Today's XP quests.", cfg.homeQuests) { v -> onSettings { it.copy(homeQuests = v) } }
             SwitchRow("Goal picker", "Change your goal from Home.", cfg.homeGoals) { v -> onSettings { it.copy(homeGoals = v) } }
         }
 
@@ -194,19 +195,50 @@ fun SettingsScreen(
             }
             val on = cfg.notify
             Column(Modifier.graphicsLayer { alpha = if (on) 1f else 0.45f }) {
-                TimeRow("Morning", "Start the day strong.", cfg.morningOn, cfg.morningMin, on,
-                    { v -> onSettings { it.copy(morningOn = v) } },
-                    { pickTime(cfg.morningMin) { m -> onSettings { it.copy(morningMin = m) } } })
-                TimeRow("Afternoon", "A reminder with your reason.", cfg.noonOn, cfg.noonMin, on,
-                    { v -> onSettings { it.copy(noonOn = v) } },
-                    { pickTime(cfg.noonMin) { m -> onSettings { it.copy(noonMin = m) } } })
-                TimeRow("Evening", "Stay safe through the hardest hours.", cfg.eveningOn, cfg.eveningMin, on,
-                    { v -> onSettings { it.copy(eveningOn = v) } },
-                    { pickTime(cfg.eveningMin) { m -> onSettings { it.copy(eveningMin = m) } } })
+                Text("How often", fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(8.dp))
+                SegControl(
+                    listOf("Every 1h", "Every 2h", "Every 3h", "Every 4h"), cfg.freqHours - 1,
+                    { i -> onSettings { it.copy(freqHours = i + 1) } }
+                )
+                Spacer(Modifier.height(8.dp))
+                TimeRow("First reminder", "Morning message starts here.", true, cfg.startMin, on, {}, {
+                    pickTime(cfg.startMin) { m -> onSettings { it.copy(startMin = m, endMin = maxOf(it.endMin, m)) } }
+                })
+                TimeRow("Last reminder", "Night message ends the day.", true, cfg.endMin, on, {}, {
+                    pickTime(cfg.endMin) { m -> onSettings { it.copy(endMin = maxOf(m, it.startMin)) } }
+                })
+                Label("About ${com.ankan.nofaptracker.ReminderScheduler.ticks(cfg).size} reminders every day.")
+                SwitchRow("Pending task reminders", "Ask again and again until your tasks are done.", cfg.taskNudges, on) { v ->
+                    onSettings { it.copy(taskNudges = v) }
+                }
                 SwitchRow("Milestone alerts", "Celebrate 1, 3, 7, 14, 30 days and more.", cfg.milestoneNotify, on) { v ->
                     onSettings { it.copy(milestoneNotify = v) }
                 }
             }
+            if (!com.ankan.nofaptracker.ReminderScheduler.canUseExact(context)) {
+                Spacer(Modifier.height(6.dp))
+                Label("Android is limiting reminder timing. Allow exact alarms so they arrive on time.")
+                Spacer(Modifier.height(8.dp))
+                PButton("Allow exact reminders", {
+                    try {
+                        context.startActivity(
+                            android.content.Intent(
+                                android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                android.net.Uri.parse("package:" + context.packageName)
+                            )
+                        )
+                    } catch (e: Exception) { }
+                }, Modifier.fillMaxWidth(), BtnKind.Secondary)
+            }
+            Spacer(Modifier.height(8.dp))
+            Label("If reminders still do not show, set this app to No restrictions in battery settings.")
+            Spacer(Modifier.height(8.dp))
+            PButton("Open battery settings", {
+                try {
+                    context.startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                } catch (e: Exception) { }
+            }, Modifier.fillMaxWidth(), BtnKind.Secondary)
             Spacer(Modifier.height(10.dp))
             PButton("Send a test notification", {
                 askNotificationPermission()
@@ -368,14 +400,6 @@ private fun TimeRow(
                 .border(1.dp, cs.surfaceVariant, RoundedCornerShape(50))
                 .then(if (enabled) Modifier.pressClick(onPickTime) else Modifier)
                 .padding(horizontal = 12.dp, vertical = 7.dp)
-        )
-        Switch(
-            checked = checked, onCheckedChange = onChecked, enabled = enabled,
-            colors = SwitchDefaults.colors(
-                checkedTrackColor = cs.primary, checkedThumbColor = cs.onPrimary,
-                uncheckedTrackColor = cs.surfaceVariant, uncheckedThumbColor = cs.surface,
-                uncheckedBorderColor = cs.surfaceVariant
-            )
         )
     }
 }
