@@ -278,7 +278,6 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
                     onQuickUrge = { rewardNote = "Win logged"; vm.urgeResisted() },
                     onLogUrge = { i, t, h -> rewardNote = "Win logged"; vm.urgeLogged(i, t, h) },
                     onGoal = vm::setGoal,
-                    onChallenge = vm::setChallenge,
                     onCheckIn = { mood -> rewardNote = "Daily check-in"; vm.checkIn(mood, today) },
                     onPanicUsed = { if (!state.panicUsed) rewardNote = "SOS toolkit used"; vm.markPanicUsed() },
                     onCelebrate = celebrate,
@@ -309,6 +308,7 @@ private fun AppContent(vm: TrackerViewModel, state: TrackerState) {
                     onTheme = vm::setTheme,
                     onAccent = vm::setAccent,
                     onGoal = vm::setGoal,
+                    onChallenge = vm::setChallenge,
                     onSettings = vm::updateSettings,
                     onTestNotification = {
                         if (Notifier.canPost(context)) {

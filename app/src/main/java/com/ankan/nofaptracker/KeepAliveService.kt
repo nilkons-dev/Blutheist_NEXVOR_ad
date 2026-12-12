@@ -23,7 +23,7 @@ class KeepAliveService : Service() {
             val info = levelOf(totalXp(s, System.currentTimeMillis()))
             val text = s.challengeName + " - Level " + info.level + " " + info.title + ". Alerts and alarms are active."
             val n: Notification = Notifier.build(
-                this, Notifier.CH_BACKGROUND, "Challenge Tracker is running", text, emptyList()
+                this, CH_BACKGROUND, "Challenge Tracker is running", text, emptyList()
             ).setOngoing(true).setAutoCancel(false).build()
             if (Build.VERSION.SDK_INT >= 34) {
                 startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
